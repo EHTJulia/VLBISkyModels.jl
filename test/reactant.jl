@@ -253,7 +253,8 @@ end
             gfd = FourierDualDomain(g, dom, alg)
             @test isempty(devicearrays(gfd))
             sgf = todevice(gfd, layout)
-            @test imgdomain(sgf) === g
+            @test dims(imgdomain(sgf)) === dims(g)
+            @test executor(imgdomain(sgf)) === ReactantEx(layout)
             @test !isempty(devicearrays(sgf))
             @test all(Reactant.Sharding.is_sharded, devicearrays(sgf))
             @test VLBISkyModels.getplan(VLBISkyModels.reverse_plan(sgf)) === VLBISkyModels.getplan(VLBISkyModels.forward_plan(sgf))
