@@ -112,6 +112,9 @@ end
 
     testpol(convolved(m1, Gaussian()), uv)
     testpol(convolved(stretched(m1, 0.5, 0.5), Gaussian()), uv)
+
+    @test flux(Gaussian() + m1) ≈ StokesParams(2.0, 0.1, 0.1, 0.1)
+    @test flux(m1 + 2 * Gaussian()) ≈ StokesParams(3.0, 0.1, 0.1, 0.1)
 end
 
 @testset "Polarized NonAnalytic" begin

@@ -129,7 +129,7 @@ function components(m::CompositeModel{M1, M2}) where
     return (components(m.m1)..., components(m.m2)...)
 end
 
-flux(m::AddModel) = flux(m.m1) + flux(m.m2)
+flux(m::AddModel) = _addvalues(flux(m.m1), flux(m.m2))
 
 _numeric_add(m1, m2, dims) = _addmaps(intensitymap(m1, dims), intensitymap(m2, dims))
 
