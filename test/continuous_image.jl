@@ -88,8 +88,6 @@ end
     @test g == axisdims(img)
     @test VLBISkyModels.radialextent(img) ≈ 10.0 / 2
 
-    @test convolved(img, Gaussian()) isa ContinuousImage
-    @test convolved(Gaussian(), img) isa ContinuousImage
 
     guv = StructuredDomain((U = randn(32) / 40, V = randn(32) / 40))
     gfour = FourierDualDomain(g, guv, NFFTAlg())
@@ -164,4 +162,30 @@ end
     imgfr = intensitymap(md, ptsfr)
     @test parent(imgfr) ≈ [ComradeBase.intensity_point(md, p) for p in domainpoints(ptsfr)]
     @test parent(imgfr)[2] ≈ 2^1.5 * parent(img)[2]
+end
+
+@testset "ContinuousImage kernels and convolution" begin
+    g = spatialgrid(10.0, 10.0, 64, 64)
+    img = intensitymap(stretched(Gaussian(), 1.5, 1.0), g)
+    @test_throws "the kernel of a ContinuousImage must be a Pulse" ContinuousImage(img, Gaussian())
+    @test_throws "the kernel of a ContinuousImage must be a Pulse" MultiDomainImage(img, Gaussian(), PolySpectral(1.0, 230.0e9))
+
+    cimg = ContinuousImage(img, BSplinePulse{3}())
+    cm = convolved(cimg, Gaussian())
+    @test cm isa VLBISkyModels.ConvolvedModel
+    @test convolved(Gaussian(), cimg) isa VLBISkyModels.ConvolvedModel
+    uv = StructuredDomain((U = [0.05, 0.2], V = [0.0, 0.1]))
+    fd = FourierDualDomain(g, uv, DFTAlg())
+    @test parent(visibilitymap(cm, fd)) ≈
+        parent(visibilitymap(cimg, fd)) .* [ComradeBase.visibility_point(Gaussian(), p) for p in domainpoints(uv)]
+    ref = intensitymap(stretched(Gaussian(), sqrt(1.5^2 + 1), sqrt(2.0)), g)
+
+    P = parent(img)
+    pci = ContinuousImage(IntensityMap(StructArray{StokesParams{Float64}}((; I = P, Q = 0.1P, U = 0.1P, V = 0.05P)), g), BSplinePulse{3}())
+    @test parent(visibilitymap(convolved(pci, Gaussian()), fd)) ≈
+        parent(visibilitymap(pci, fd)) .* [ComradeBase.visibility_point(Gaussian(), p) for p in domainpoints(uv)]
+
+    cmimg = intensitymap(cm, g)
+    @test sum(cmimg) ≈ flux(cm) rtol = 1.0e-3
+    @test parent(cmimg) ≈ parent(ref) rtol = 2.0e-2
 end

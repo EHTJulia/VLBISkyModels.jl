@@ -1116,15 +1116,6 @@ end
         rand(4, 4), g, BSplinePulse{3}()
     )
 
-    # stokes on a convolved polarized image rebuilds with the convolved kernel.
-    I = rand(8, 8)
-    pimg = StructArray{StokesParams{Float64}}((; I, Q = 0.1I, U = 0.1I, V = 0.05I))
-    pci = ContinuousImage(IntensityMap(pimg, g), BSplinePulse{3}())
-    cc = convolved(pci, Gaussian())
-    ccI = ComradeBase.stokes(cc, :I)
-    @test ccI isa ContinuousImage
-    @test ccI.kernel === cc.kernel
-
     # A MultiDomainImage base may carry Ti/Fr dims; the image keeps the base's grid.
     gcube = g ⊗ frames(Ti, [0.0, 1.0, 2.0])
     cube = IntensityMap(rand(8, 8, 2), gcube)

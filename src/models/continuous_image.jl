@@ -7,8 +7,8 @@ export ContinuousImage, MultiDomainImage
 
 The basic continuous image model for VLBISkyModels. This expects an IntensityMap style object
 (or an array of pixel parameters together with its grid)
-as well as a image kernel or pulse that allows you to evaluate the image at any image
-and visibility location. The image model is
+as well as a pulse (`DeltaPulse`, `BSplinePulse`, `BicubicPulse` or `RaisedCosinePulse`) that
+allows you to evaluate the image at any image and visibility location. The image model is
 
     I(x,y) = ∑ᵢ Iᵢⱼ κ(x-xᵢ, y-yᵢ)
 
@@ -26,9 +26,6 @@ The grid may carry `Ti` and `Fr` dims, one image per plane, e.g. a movie on a gr
 [`frameindex`](@ref) assigns its `Ti` and `Fr`, and a chain in `params` is evaluated at that
 plane's values, as on the grid.
 
-Note that if the image grid is the same as the grid passed to `intensitymap` then the discrete image
-is used directly for efficiency.
-
 !!! note
     `intensity_point` on a [`MultiDomainImage`](@ref) evaluates the domain models only at the
     pixels under the kernel around the requested point, provided every family's
@@ -37,7 +34,7 @@ is used directly for efficiency.
 """
 struct ContinuousImage{
         P <: Union{AbstractArray, MultiDomainParams}, G <: AbstractRectiGrid,
-        K <: AbstractModel,
+        K <: Pulse,
     } <: AbstractModel
     """
     Discrete representation of the image.
@@ -48,7 +45,7 @@ struct ContinuousImage{
     """
     grid::G
     """
-    Image kernel or pulse that transforms from the discrete image to a continuous one.
+    Pulse that transforms from the discrete image to a continuous one.
     """
     kernel::K
 end
@@ -57,7 +54,7 @@ end
 # those slots, which makes the alias and `ContinuousImage` incomparable rather than nested,
 # and methods signed on the alias then lose dispatch to the general ones.
 const MultiDomainImage{
-    M <: MultiDomainParams, G <: AbstractRectiGrid, K <: AbstractModel,
+    M <: MultiDomainParams, G <: AbstractRectiGrid, K <: Pulse,
 } = ContinuousImage{M, G, K}
 
 @doc """
@@ -136,7 +133,7 @@ ComradeBase.axisdims(m::ContinuousImage) = m.grid
 
 ContinuousImage(img::IntensityMap, kernel) = ContinuousImage(baseimage(img), axisdims(img), kernel)
 
-function ContinuousImage(im::AbstractArray, g::AbstractRectiGrid, kernel::AbstractModel)
+function ContinuousImage(im::AbstractArray, g::AbstractRectiGrid, kernel::Pulse)
     size(im) == size(g) || throw(
         DimensionMismatch(
             "The image array size $(size(im)) does not match the grid size $(size(g))."
@@ -146,7 +143,7 @@ function ContinuousImage(im::AbstractArray, g::AbstractRectiGrid, kernel::Abstra
 end
 
 function ContinuousImage(
-        params::MultiDomainParams, g::AbstractRectiGrid, kernel::AbstractModel
+        params::MultiDomainParams, g::AbstractRectiGrid, kernel::Pulse
     )
     base = params.base
     base isa AbstractArray || throw(
@@ -163,8 +160,18 @@ function ContinuousImage(
     return ContinuousImage{typeof(params), typeof(g), typeof(kernel)}(params, g, kernel)
 end
 
+function ContinuousImage(::Any, ::AbstractRectiGrid, kernel::AbstractModel)
+    throw(
+        ArgumentError(
+            "the kernel of a ContinuousImage must be a Pulse (DeltaPulse, BSplinePulse, " *
+                "BicubicPulse or RaisedCosinePulse), got a $(nameof(typeof(kernel))). " *
+                "To blur the image with a model, use `convolved(image, model)`."
+        )
+    )
+end
+
 # A lone spectral or temporal model carries no base image, so it cannot describe one.
-function ContinuousImage(params::DomainParams, ::AbstractRectiGrid, ::AbstractModel)
+function ContinuousImage(params::DomainParams, ::AbstractRectiGrid, ::Pulse)
     throw(
         ArgumentError(
             "A `$(nameof(typeof(params)))` has no base image. Pair it with one using " *
@@ -315,10 +322,6 @@ end
 end
 
 
-function convolved(cimg::ContinuousImage, m::AbstractModel)
-    return ContinuousImage(cimg.params, cimg.grid, convolved(cimg.kernel, m))
-end
-convolved(cimg::AbstractModel, m::ContinuousImage) = convolved(m, cimg)
 
 @inline function visibilitymap_numeric(m::ContinuousImage, grid::FourierDualDomain)
     # We need to make sure that the grid is the same size as the image
@@ -420,15 +423,15 @@ two 1D passes, along `X` and then `Y`. Each output pixel along an axis reads a f
 of source pixels (the kernel's taps) with precomputed weights (`AxisTaps`), and each
 pass is one broadcast that sums the taps' weighted gathers, fused so that only the pass's
 result is allocated. The same code runs on CPU arrays and under Reactant, where it lowers to
-gathers and elementwise operations. Other kernels and rotated pairs of grids evaluate each
-output pixel over its support window instead (CPU only).
+gathers and elementwise operations. Rotated pairs of grids evaluate each output pixel over
+its support window instead (CPU only).
 """
 function _resample!(img::IntensityMap, src::IntensityMap, kernel)
     extra = DD.otherdims(img, (X, Y))
     _check_resample(img, src, extra)
     gsrc = spatialdims(axisdims(src))
     gspat = spatialdims(axisdims(img))
-    (kernel isa Pulse && posang(gsrc) == posang(gspat)) || return _resample_window!(img, src, kernel)
+    posang(gsrc) == posang(gspat) || return _resample_window!(img, src, kernel)
     tx = AxisTaps(kernel, gsrc.X, gspat.X)
     ty = AxisTaps(kernel, gsrc.Y, gspat.Y)
     R = _pass(_pass(baseimage(src), tx, Val(1)), ty, Val(2))
