@@ -218,3 +218,10 @@ end
     @test ComradeBase.intensity_point(θ, (1.0, 1.0)) == 1.0
     test_template(θ)
 end
+
+@testset "template flux covers the radial extent" begin
+    for t in (RingTemplate(RadialGaussian(0.1), AzimuthalUniform()), GaussianRing(0.2))
+        r = ComradeBase.radialextent(t)
+        @test flux(t) ≈ sum(intensitymap(t, spatialgrid(4r, 4r, 1024, 1024))) rtol = 1.0e-3
+    end
+end

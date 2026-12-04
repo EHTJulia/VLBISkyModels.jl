@@ -25,7 +25,7 @@ visanalytic(::Type{<:AbstractImageTemplate}) = NotAnalytic()
 imanalytic(::Type{<:AbstractImageTemplate}) = IsAnalytic()
 
 function flux(m::AbstractImageTemplate)
-    g = spatialgrid(radialextent(m), radialextent(m), 512, 512)
+    g = spatialgrid(2radialextent(m), 2radialextent(m), 512, 512)
     return flux(intensitymap(m, g))
 end
 
