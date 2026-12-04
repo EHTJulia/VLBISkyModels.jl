@@ -991,6 +991,8 @@ end
     )
     guv = StructuredDomain((; U = randn(8), V = randn(8), Fr = fill(230.0e9, 8)))
     @test_throws "FFTAlg does not support multidomain" visibilitymap(cimg, FourierDualDomain(g, guv, FFTAlg()))
+    @test_throws "FFTAlg does not support multidomain" InterpolatedModel(cimg, g)
+    @test_throws "FFTAlg does not support multidomain" InterpolatedModel(cimg, FourierDualDomain(g, guv, FFTAlg()))
 end
 
 @testset "FFTAlg rejects image grids with extra dims" begin

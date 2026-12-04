@@ -185,6 +185,20 @@ function InterpolatedModel(
     return InterpolatedModel{typeof(model), typeof(sitp)}(model, sitp)
 end
 
+# FFTAlg interpolates a single 2D FFT, which has no notion of the `Fr`/`Ti` dependence of a
+# multidomain image.
+function InterpolatedModel(
+        ::MultiDomainImage,
+        ::FourierDualDomain{<:AbstractRectiGrid, <:AbstractSingleDomain, <:FFTAlg}
+    )
+    throw(
+        ArgumentError(
+            "FFTAlg does not support multidomain (frequency/time dependent) images. " *
+                "Use a nonuniform transform such as NFFTAlg or DFTAlg instead."
+        )
+    )
+end
+
 # IntensityMap will obey the Comrade interface. This is so I can make easy models
 visanalytic(::Type{<:ContinuousImage}) = NotAnalytic() # not analytic b/c we want to hook into FFT stuff
 imanalytic(::Type{<:ContinuousImage}) = IsAnalytic()
@@ -519,23 +533,15 @@ end
     return visibilitymap(minterp, visdomain(grid))
 end
 
-# FFTAlg evaluates visibilities by interpolating a single 2D FFT (`InterpolatedModel`),
-# which has no notion of the extra `Fr`/`Ti` axes, so multidomain images cannot use it. This
-# method is load-bearing for dispatch as well as for the message: without it the multidomain
-# method and the FFTAlg fast path above are ambiguous.
+# Without this method the multidomain method and the FFTAlg method above are ambiguous.
 function visibilitymap_numeric(
-        ::MultiDomainImage,
-        ::FourierDualDomain{GI, GV, <:FFTAlg}
+        m::MultiDomainImage,
+        grid::FourierDualDomain{GI, GV, <:FFTAlg}
     ) where {
         GI <: AbstractSingleDomain,
         GV <: AbstractSingleDomain,
     }
-    throw(
-        ArgumentError(
-            "FFTAlg does not support multidomain (frequency/time dependent) images. " *
-                "Use a nonuniform transform such as NFFTAlg or DFTAlg instead."
-        )
-    )
+    return visibilitymap(InterpolatedModel(m, grid), visdomain(grid))
 end
 
 function applypulse!(vis, pulse, gfour::AbstractFourierDualDomain)
