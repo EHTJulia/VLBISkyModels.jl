@@ -6,6 +6,9 @@ export FFTAlg
 Use an FFT to compute the approximate numerical visibilitymap of a model.
 For a DTFT see [`DFTAlg`](@ref DFTAlg) or for an NFFT [`NFFTAlg`](@ref NFFTAlg)
 
+The image grid must have only `X` and `Y` dims; a grid with `Ti` or `Fr` planes needs a
+nonuniform transform such as `NFFTAlg` or `DFTAlg`.
+
 # Fields
 $(FIELDS)
 
@@ -32,9 +35,7 @@ function build_padded_uvgrid(grid::AbstractRectiGrid, alg::FFTAlg)
     nnx = nextprod((2, 3, 5, 7), padfac * nx)
     nny = nextprod((2, 3, 5, 7), padfac * ny)
     u, v = uviterator(nnx, step(X), nny, step(Y))
-    pft = dims(grid)[3:end]
-    puv = (U(u), V(v), pft...)
-    g = rebuild(grid; dims = puv)
+    g = rebuild(grid; dims = (U(u), V(v)))
     return g
 end
 
@@ -78,6 +79,13 @@ end
 function create_forward_plan(
         alg::FFTAlg, imgdomain::AbstractRectiGrid,
         ::AbstractSingleDomain
+    )
+    names = map(DD.name, dims(imgdomain))
+    names == (:X, :Y) || throw(
+        ArgumentError(
+            "FFTAlg transforms a single (X, Y) image, got dims $names. " *
+                "Use a nonuniform transform such as NFFTAlg or DFTAlg."
+        )
     )
     pimg = padimage(ComradeBase.allocate_map(Array{eltype(imgdomain)}, imgdomain), alg)
     plan = plan_fft(pimg, 1:2; flags = alg.fftflags)

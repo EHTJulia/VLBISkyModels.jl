@@ -989,10 +989,18 @@ end
         IntensityMap(rand(16, 16), g), BSplinePulse{3}(),
         PolySpectral((1.0,), 230.0e9)
     )
-    gcube = RectiGrid((; X = g.X, Y = g.Y, Fr = [230.0e9, 345.0e9]))
     guv = StructuredDomain((; U = randn(8), V = randn(8), Fr = fill(230.0e9, 8)))
-    gfour = FourierDualDomain(gcube, guv, FFTAlg())
-    @test_throws "FFTAlg does not support multidomain" visibilitymap(cimg, gfour)
+    @test_throws "FFTAlg does not support multidomain" visibilitymap(cimg, FourierDualDomain(g, guv, FFTAlg()))
+end
+
+@testset "FFTAlg rejects image grids with extra dims" begin
+    g = spatialgrid(10.0, 10.0, 16, 16)
+    guv = StructuredDomain((; U = randn(8), V = randn(8), Fr = fill(230.0e9, 8)))
+    gcube = RectiGrid((; X = g.X, Y = g.Y, Fr = [230.0e9, 345.0e9]))
+    @test_throws "FFTAlg transforms a single (X, Y) image" FourierDualDomain(gcube, guv, FFTAlg())
+    gt = g ⊗ frames(Ti, [0.0, 2.0], [1.0, 3.0])
+    @test_throws "got dims (:X, :Y, :Ti)" FourierDualDomain(gt, StructuredDomain((; U = [0.1], V = [0.0], Ti = [0.5])), FFTAlg())
+    @test_throws "FFTAlg transforms a single (X, Y) image" FourierDualDomain(gt, FFTAlg())
 end
 
 @testset "single visibility per Fr bin" begin
