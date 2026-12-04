@@ -48,13 +48,13 @@ truth = stack(t -> baseimage(intensitymap(blob(t), gs)), [0.5, 1.5, 2.5, 3.5])
 size(truth)
 ````
 
-The data are one `(Node, Fr)` domain: each baseline is measured in both bands, at one time.
+The data are one `(Rec, Fr)` domain: each baseline is measured in both bands, at one time.
 Baselines are given in meters and converted to wavelengths with the `Fr` lookup.
 
 ````@example reactant_movie
 npt = 400
 dom = StructuredDomain(
-    (Node(npt), frs);
+    (Rec(npt), frs);
     u = 3.0e6 .* randn(npt), v = 3.0e6 .* randn(npt), Ti = 4 .* rand(npt),
 )
 ````
@@ -116,7 +116,7 @@ layout = ShardLayout(mesh; Ti = :t, Fr = :f)
 ````
 
 `todevice` places the dual domain on the mesh. Each device gets the points of its own frames,
-padded to a common length. The `Node` lookup of the new visibility domain gives each
+padded to a common length. The `Rec` lookup of the new visibility domain gives each
 slot's original point, with `0` for padding.
 
 ````@example reactant_movie
@@ -132,7 +132,7 @@ shadow is split the same way.
 tlayout = ShardLayout(mesh; Ti = :t)
 framesshard = baseimage(todevice(IntensityMap(truth, gs ⊗ ti), tlayout))
 vshard = @jit vis(framesshard, gshard)
-slot = indexin(lookup(dims(dom), Node), lookup(dims(vsd), Node))
+slot = indexin(lookup(dims(dom), Rec), lookup(dims(vsd), Rec))
 maximum(abs, Array(vshard)[slot, :] .- vtrue)
 ````
 

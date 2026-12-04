@@ -1215,7 +1215,7 @@ end
     g = spatialgrid(10.0, 10.0, 16, 16)
     frs = [ref, 1.5 * ref]
     n = 30
-    dpf = StructuredDomain((Node(n), Fr(frs)); U = randn(n) ./ 10 .* frs' ./ ref, V = randn(n) ./ 10 .* frs' ./ ref)
+    dpf = StructuredDomain((Rec(n), Fr(frs)); U = randn(n) ./ 10 .* frs' ./ ref, V = randn(n) ./ 10 .* frs' ./ ref)
     U, V = vec(dpf.U), vec(dpf.V)
     dpt = StructuredDomain((; U, V, Fr = vec(repeat(frs', n))))
     pimg = IntensityMap(FieldDimArray{StokesParams}(rand(16, 16, 4)), g)
@@ -1231,11 +1231,11 @@ end
         @test vec(baseimage(vpf)) == baseimage(vpt)
     end
 
-    # A per-point `Ti` coordinate on a `(Node, Fr)` domain selects the time plane.
+    # A per-point `Ti` coordinate on a `(Rec, Fr)` domain selects the time plane.
     tis = [0.0, 1.0]
     tpt = repeat([0.0, 1.0], n ÷ 2)
     uv = ComradeBase.coords(dpf)
-    dptf = StructuredDomain((Node(n), Fr(frs)); uv.U, uv.V, Ti = tpt)
+    dptf = StructuredDomain((Rec(n), Fr(frs)); uv.U, uv.V, Ti = tpt)
     gtf = g ⊗ Ti(tis) ⊗ Fr(frs)
     cube = ContinuousImage(IntensityMap(rand(16, 16, 2, 2), gtf), BSplinePulse{3}())
     vtf = visibilitymap(cube, FourierDualDomain(gtf, dptf, NFFTAlg()))

@@ -149,12 +149,12 @@ end
         end
     end
 
-    @testset "(Node, Fr) visibility domain" begin
+    @testset "(Rec, Fr) visibility domain" begin
         ref = 230.0e9
         g = spatialgrid(10.0, 10.0, 16, 16)
         frs = [ref, 1.5 * ref]
         n = 30
-        dpf = StructuredDomain((Node(n), Fr(frs)); U = randn(n) ./ 10 .* frs' ./ ref, V = randn(n) ./ 10 .* frs' ./ ref)
+        dpf = StructuredDomain((Rec(n), Fr(frs)); U = randn(n) ./ 10 .* frs' ./ ref, V = randn(n) ./ 10 .* frs' ./ ref)
         base = rand(16, 16)
         spec = PolySpectral(1.2, ref)
         gcube = g ⊗ Fr(frs)
@@ -235,7 +235,7 @@ end
                 return filter(s -> occursin(big, s), collectives(f, args...))
             end
             # Values at the points of `d`, in its order.
-            onpoints(v, sg, d) = selectdim(Array(v), 1, indexin(DD.lookup(dims(d), Node), DD.lookup(dims(visdomain(sg)), Node)))
+            onpoints(v, sg, d) = selectdim(Array(v), 1, indexin(DD.lookup(dims(d), Rec), DD.lookup(dims(visdomain(sg)), Rec)))
             # 1 at the points of `d`, 0 at padding.
             weights(sg, d) = baseimage(todevice(IntensityMap(ones(size(d)), d), visdomain(sg)))
             mesh = Reactant.Sharding.Mesh(reshape(Reactant.devices()[1:4], 2, 2), (:t, :f))
@@ -303,9 +303,9 @@ end
             end
 
             vfb(a, g) = baseimage(visibilitymap(ContinuousImage(IntensityMap(a, imgdomain(g)), pulse), g))
-            @testset "(Node, Fr) domain split along Fr" begin
+            @testset "(Rec, Fr) domain split along Fr" begin
                 np = 60
-                dpf = StructuredDomain((Node(np), Fr(frs)); U = randn(np, 2) ./ 10, V = randn(np, 2) ./ 10, Ti = 4 .* rand(np))
+                dpf = StructuredDomain((Rec(np), Fr(frs)); U = randn(np, 2) ./ 10, V = randn(np, 2) ./ 10, Ti = 4 .* rand(np))
                 sg = todevice(FourierDualDomain(g, dpf, alg), layout)
                 a = rand(16, 16, 4, 2)
                 ar = baseimage(todevice(IntensityMap(a, g), layout))
@@ -337,7 +337,7 @@ end
 
             gb = gs ⊗ ti ⊗ frames(Fr, [220.0e9, 340.0e9], [240.0e9, 350.0e9])
             channeldomain(chs) = StructuredDomain(
-                (Node(40), Fr(chs)); U = randn(40, 4) ./ 10, V = randn(40, 4) ./ 10, Ti = 4 .* rand(40)
+                (Rec(40), Fr(chs)); U = randn(40, 4) ./ 10, V = randn(40, 4) ./ 10, Ti = 4 .* rand(40)
             )
             @testset "bands coarser than channels" begin
                 db = channeldomain([225.0e9, 235.0e9, 342.0e9, 348.0e9])
@@ -359,8 +359,8 @@ end
                 ShardLayout(mesh; Ti = :t)
             )
             dc = channeldomain([225.0e9, 235.0e9, 342.0e9, 348.0e9])
-            @test_throws "splits both `Node` and the image's planes" todevice(
-                FourierDualDomain(gb, dc, alg), ShardLayout(mesh; Fr = :f, Node = :t)
+            @test_throws "splits both `Rec` and the image's planes" todevice(
+                FourierDualDomain(gb, dc, alg), ShardLayout(mesh; Fr = :f, Rec = :t)
             )
             @test_throws "which the image has no planes along" todevice(
                 FourierDualDomain(gs ⊗ ti, dc, alg), ShardLayout(mesh; Ti = :t, Fr = :f)

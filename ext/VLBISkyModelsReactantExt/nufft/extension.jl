@@ -1,7 +1,7 @@
 using VLBISkyModels
 using Reactant: unwrapped_eltype
 using ReactantCore
-using ComradeBase: DD, X, Y, Node
+using ComradeBase: DD, X, Y, Rec
 
 function VLBISkyModels._jlnuft!(out, A::NUFFTSetPts, b::Reactant.AnyTracedRArray{<:Real})
     VLBISkyModels._jlnuft!(out, A, complex.(b))
@@ -89,7 +89,7 @@ end
 
 function _batchplanes(plane, imgdomain, visdomain)
     pnames = map(DD.name, DD.otherdims(imgdomain, (X, Y)))
-    vdims = DD.otherdims(visdomain, Node)
+    vdims = DD.otherdims(visdomain, Rec)
     batched = map(d -> something(findfirst(==(DD.name(d)), pnames), 0), vdims)
     sz = size(visdomain)
     full = reshape(plane, sz..., length(pnames))
@@ -175,14 +175,14 @@ function _shardplans(
     vislayout = ComradeBase.executor(vis).layout
     vnames = map(DD.name, dims(vis))
     vsz = size(vis)
-    nodeplanes = reverse(filter(k -> nblocks[k] > 1 && !(names[k] in vnames), collect(eachindex(names))))
-    isempty(nodeplanes) && haskey(vislayout.axes, :Node) && throw(
-        ArgumentError("the layout splits both `Node` and the image's planes; split only the planes, and the points follow them")
+    recordplanes = reverse(filter(k -> nblocks[k] > 1 && !(names[k] in vnames), collect(eachindex(names))))
+    isempty(recordplanes) && haskey(vislayout.axes, :Rec) && throw(
+        ArgumentError("the layout splits both `Rec` and the image's planes; split only the planes, and the points follow them")
     )
-    shape = [first(vsz) ÷ prod(k -> nblocks[k], nodeplanes; init = 1); map(k -> nblocks[k], nodeplanes)]
+    shape = [first(vsz) ÷ prod(k -> nblocks[k], recordplanes; init = 1); map(k -> nblocks[k], recordplanes)]
     locals = [1]
     blocks = collect(2:length(shape))
-    batched = copy(nodeplanes)
+    batched = copy(recordplanes)
     for (n, len) in zip(Base.tail(vnames), Base.tail(vsz))
         k = findfirst(==(n), names)
         if k === nothing

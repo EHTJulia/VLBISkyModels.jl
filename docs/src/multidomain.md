@@ -142,11 +142,11 @@ uvd = StructuredDomain((; U = 2.0e9 .* randn(n), V = 2.0e9 .* randn(n), Ti = ran
 size(visibilitymap(movie, FourierDualDomain(gm, uvd, NFFTAlg())))
 ```
 
-Data measured at every frequency fit a `(Node, Fr)` domain. Here the baselines are in meters
+Data measured at every frequency fit a `(Rec, Fr)` domain. Here the baselines are in meters
 and converted to wavelengths with the `Fr` lookup:
 
 ```@example md
-dpf = StructuredDomain((Node(n), Fr([86.0e9, 230.0e9, 345.0e9])); u = 4.0e6 .* randn(n), v = 4.0e6 .* randn(n))
+dpf = StructuredDomain((Rec(n), Fr([86.0e9, 230.0e9, 345.0e9])); u = 4.0e6 .* randn(n), v = 4.0e6 .* randn(n))
 size(visibilitymap(cube, FourierDualDomain(gcube, dpf, NFFTAlg())))
 ```
 
