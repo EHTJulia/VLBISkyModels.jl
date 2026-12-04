@@ -543,7 +543,13 @@ function applypulse!(vis, pulse, gfour::AbstractFourierDualDomain)
     guv = visdomain(gfour)
     dx, dy = pixelsizes(grid)
     mp = stretched(pulse, dx, dy)
-    vis .*= ComradeBase.pointbroadcasted(Base.Fix1(visibility_point, mp), guv)
+    # The pulse is the pixel response, so on a rotated grid it is evaluated at the (U, V) of
+    # the grid's own axes, matching `intensity_point`.
+    rm = ComradeBase.rotmat(grid)'
+    pulsevis = let mp = mp, rm = rm
+        q -> visibility_point(mp, merge(q, (; U = _rotatex(q.U, q.V, rm), V = _rotatey(q.U, q.V, rm))))
+    end
+    vis .*= ComradeBase.pointbroadcasted(pulsevis, guv)
     return vis
 end
 

@@ -52,6 +52,10 @@ end
 
         @test parent(vrf) ≈ vnf
 
+        gfd = FourierDualDomain(gimr, Reactant.to_rarray(guv), VLBISkyModels.ReactantNUFFTAlg(Float64))
+        vrd = @jit visibilitymap(mr, gfd)
+        @test parent(vrd) ≈ vnf rtol = 1.0e-5
+
         mrs = shifted(mr, ConcreteRNumber(1.0), ConcreteRNumber(1.0))
         ms = shifted(m, 1.0, 1.0)
 
@@ -245,7 +249,8 @@ end
             ti = frames(Ti, [0.0, 1.0, 2.0, 3.0], [1.0, 2.0, 3.0, 4.0])
             frs = [230.0e9, 345.0e9]
             g = gs ⊗ ti ⊗ Fr(frs)
-            alg = VLBISkyModels.ReactantNUFFTAlg(Float64; reltol = 1.0e-10)
+            # sigma = 2 keeps the kernel width (11) and grid (32) apart from the 16-pixel image for `heavy`.
+            alg = VLBISkyModels.ReactantNUFFTAlg(Float64; reltol = 1.0e-10, sigma = 2)
             n = 200
             pointdomain(t, f) = StructuredDomain((; U = randn(length(t)) ./ 10, V = randn(length(t)) ./ 10, Ti = t, Fr = f))
             dom = pointdomain(sort(4 .* rand(n)), rand(frs, n))
@@ -421,6 +426,12 @@ end
 
         @testset "ExtendedRing" begin
             m = ExtendedRing(4.0)
+            mr = Reactant.to_rarray(m; track_numbers = true)
+            test_analytic(m, mr, gf, gfr)
+        end
+
+        @testset "AnisotropicPowerLaw" begin
+            m = AnisotropicPowerLaw(1.5, (0.3, -0.1), (0.2, 0.1), 0.2)
             mr = Reactant.to_rarray(m; track_numbers = true)
             test_analytic(m, mr, gf, gfr)
         end

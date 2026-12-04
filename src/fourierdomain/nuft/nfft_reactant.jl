@@ -25,8 +25,8 @@ The plan's arrays live where the visibility domain's coordinates do: on the devi
 domain moved there with `Reactant.to_rarray`, on the host otherwise.
 
 # Fields
-- `reltol::T`             — target relative tolerance (default `1e-9` if `T` is `Float64`).
-- `sigma::T`              — oversampling factor (default 2.0; 1.25 supported).
+- `reltol::T`             — target relative tolerance (default `1e-6`).
+- `sigma::T`              — oversampling factor (default 1.25; 2.0 supported).
 - `nspread::Int`          — kernel half-width `w`. If `< 0`, picked from `reltol`.
 - `chunk_size::Int`       — points per spread/interp chunk. Default 131072.
   The type-2 interp processes the M nonuniform points in `ceil(M/chunk_size)`
@@ -38,8 +38,8 @@ domain moved there with `Reactant.to_rarray`, on the host otherwise.
 """
 function ReactantNUFFTAlg(
         ::Type{T};
-        reltol::Real = T === Float64 ? 1.0e-9 : 1.0e-6,  # default tighter for Float64
-        sigma::Real = 2,
+        reltol::Real = 1.0e-6,
+        sigma::Real = 1.25,
         nspread::Integer = -1,
         chunk_size::Integer = 131072,
         bin_dims::B = (),
