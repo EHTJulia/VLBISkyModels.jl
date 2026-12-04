@@ -682,6 +682,19 @@ end
     end
 end
 
+@testset "CLEAN components from a .mod file" begin
+    fname = tempname() * ".mod"
+    write(fname, "! Flux (Jy) Radius (mas) Theta (deg)\n0.5 0.1 30.0\n0.2 0.3 -40.0\n")
+    m = VLBISkyModels.load_clean_components(fname)
+    @test m.base isa DeltaPulse
+    @test m.flux == [0.5, 0.2]
+    @test m.x ≈ μas2rad.([100sind(30.0), 300sind(-40.0)])
+    @test m.y ≈ μas2rad.([100cosd(30.0), 300cosd(-40.0)])
+    beam = modify(Gaussian(), μas2rad(100.0))
+    @test VLBISkyModels.load_clean_components(fname; beam).base == beam
+    rm(fname)
+end
+
 @testset "Multicomponent" begin
     fname = Downloads.download(
         "http://www.cv.nrao.edu/2cmVLBA/data/0003-066/2012_03_04/0003-066.u.2012_03_04.icn.fits.gz",

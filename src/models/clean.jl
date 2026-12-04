@@ -111,8 +111,8 @@ function load_clean_components_fits(fname, beam = nothing)
     end
 end
 
-function load_clean_components_mod_file(fname, beam0 = DeltaPulse())
-    beam = isnothing(beam) ? DeltaPulse() : beam0
+function load_clean_components_mod_file(fname, beam = nothing)
+    base = something(beam, DeltaPulse())
     !endswith(fname, ".mod") &&
         @warn "File doesn't end with .mod are you sure this is a clean MOD file?"
     f, x, y = open(fname, "r") do io
@@ -125,7 +125,7 @@ function load_clean_components_mod_file(fname, beam0 = DeltaPulse())
         y = r .* cosd.(θ)
         return f, x, y
     end
-    return MultiComponentModel(beam, f, x, y)
+    return MultiComponentModel(base, f, x, y)
 end
 
 function _visibilitymap_multi!(vis, base, flux, x, y)
