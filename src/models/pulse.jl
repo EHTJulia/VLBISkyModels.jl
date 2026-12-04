@@ -134,11 +134,18 @@ end
     RaisedCosinePulse(rolloff)
 
 Raised cosine pulse function. This tends to be a very flat response, where the roll off
-controls the speed of decay. By default we set `rolloff = 0.5`.
+controls the speed of decay. `rolloff` must be in [0, 1]; `rolloff = 0` is a top hat, the same
+pulse as `BSplinePulse{0}`. By default we set `rolloff = 0.5`.
 """
 struct RaisedCosinePulse{T} <: Pulse
     rolloff::T
+    function RaisedCosinePulse{T}(rolloff) where {T}
+        0 <= rolloff <= 1 ||
+            throw(ArgumentError("the rolloff of a RaisedCosinePulse must be in [0, 1], got $rolloff"))
+        return new{T}(rolloff)
+    end
 end
+RaisedCosinePulse(rolloff) = RaisedCosinePulse{typeof(rolloff)}(rolloff)
 
 κflux(::Pulse) = 1
 
@@ -151,7 +158,11 @@ function κ(k::RaisedCosinePulse, x::T) where {T}
     Tl = T
     cond1 = 2 * mag < 1 - β
     cond2 = (1 - β <= 2 * mag) & (2 * mag <= 1 + β)
-    r2 = 1 / 2 * (1 + cospi((mag - (1 - β) / 2) / β))
+    # At β = 0 the safe divisor keeps the unselected branch finite, and the edge |x| = 1/2
+    # takes 1/2, the limit as β → 0.
+    βs = ifelse(iszero(β), one(β), β)
+    t = ifelse(iszero(β), one(mag) / 2, (mag - (1 - β) / 2) / βs)
+    r2 = 1 / 2 * (1 + cospi(t))
     return ifelse(cond1, one(Tl), ifelse(cond2, r2, zero(Tl)))
 end
 

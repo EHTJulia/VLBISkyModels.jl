@@ -120,6 +120,21 @@ end
         @inferred VLBISkyModels.intensity_point(m5, (X = 0.0, Y = 0.0))
     end
 
+    @testset "RaisedCosinePulse rolloff" begin
+        top = RaisedCosinePulse(0.0)
+        box = BSplinePulse{0}()
+        for x in (-0.9, -0.3, 0.0, 0.1, 0.49, 0.51)
+            @test VLBISkyModels.κ(top, x) == VLBISkyModels.κ(box, x)
+        end
+        @test VLBISkyModels.κ(top, 0.5) == 0.5
+        @test VLBISkyModels.κ(RaisedCosinePulse(1.0e-8), 0.5) ≈ 0.5
+        for u in (0.0, 0.3, 1.7)
+            @test VLBISkyModels.ω(top, u) ≈ VLBISkyModels.ω(box, u)
+        end
+        @test_throws "rolloff of a RaisedCosinePulse must be in [0, 1], got -0.1" RaisedCosinePulse(-0.1)
+        @test_throws "rolloff of a RaisedCosinePulse must be in [0, 1], got 1.5" RaisedCosinePulse(1.5)
+    end
+
     @testset "Butterworth" begin
         m1 = Butterworth{1}()
         test_opt(m1)
