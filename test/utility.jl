@@ -65,6 +65,24 @@
 
         rpimg = regrid(pimg, g)
         @test size(rpimg) == (64, 64)
+
+        # Non-spatial dims are matched by name, in any order, and must agree.
+        xs = range(-5.0, 5.0; length = 8)
+        frs = [230.0e9, 345.0e9]
+        gTF = RectiGrid((X = xs, Y = xs, Fr = frs, Ti = [0.0, 1.0]))
+        gFT = RectiGrid((X = xs, Y = xs, Ti = [0.0, 1.0], Fr = frs))
+        data = zeros(8, 8, 2, 2)
+        for k in 1:2, l in 1:2
+            data[:, :, k, l] .= 10k + l
+        end
+        r = regrid(IntensityMap(data, gTF), gFT)
+        @test [r[4, 4, i, j] for i in 1:2, j in 1:2] ≈ [10j + i for i in 1:2, j in 1:2]
+        @test size(regrid(IntensityMap(data, gTF), RectiGrid((X = range(-5.0, 5.0; length = 16), Y = xs, Fr = frs, Ti = [0.0, 1.0])))) == (16, 8, 2, 2)
+
+        cube = IntensityMap(rand(8, 8, 2), RectiGrid((X = xs, Y = xs, Fr = frs)))
+        @test_throws "regrid changes only X and Y" regrid(cube, RectiGrid((X = xs, Y = xs, Ti = [0.0, 1.0])))
+        @test_throws "regrid changes only X and Y" regrid(cube, RectiGrid((X = xs, Y = xs, Fr = [86.0e9, 230.0e9])))
+        @test_throws "regrid changes only X and Y" regrid(cube, RectiGrid((X = xs, Y = xs)))
     end
 
     @testset "center image" begin

@@ -49,7 +49,7 @@ ispolarized(::Type{<:InterpolatedImage{<:StokesMap}}) = IsPolarized()
     (Y[begin] > Y2 || Y2 > Y[end]) && return zero(eltype(m.img))
     # - sign is because we need to move into the frame of the vertical-horizontal image
     p2 = merge(p, (; X = X2, Y = Y2))
-    return _interpolate(m.itp, m.img, SVector(values(p2))) / (dx * dy)
+    return _interpolate(m.itp, m.img, SVector(myselect(p2, keys(g)))) / (dx * dy)
 end
 
 
@@ -173,9 +173,17 @@ end
 """
     $(SIGNATURES)
 
-Regrids the spatial parts of an image `img` on the new domain `g`
+Regrids the spatial parts of an image `img` on the new domain `g`. The other dims of `g`
+(`Fr`, `Ti`) must match those of `img` by name and value, in any order.
 """
 function regrid(img::IntensityMap, g::AbstractRectiGrid)
+    planes(d) = Dict(DD.name(x) => collect(DD.lookup(x)) for x in DD.otherdims(dims(d), (X, Y)))
+    planes(axisdims(img)) == planes(g) || throw(
+        ArgumentError(
+            "regrid changes only X and Y, so the other dims must match: the image has " *
+                "$(planes(axisdims(img))), the grid has $(planes(g))"
+        )
+    )
     fimg = VLBISkyModels.InterpolatedImage(img)
     return intensitymap(fimg, g)
 end
