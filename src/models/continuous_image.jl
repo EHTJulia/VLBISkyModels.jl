@@ -382,12 +382,12 @@ EnzymeRules.inactive(::typeof(_checkbase), args...) = nothing
 # is the one-slice case, a stored cube resamples slice by slice, and a multidomain image
 # (below) materializes its cube first. Composite and modified models still evaluate per
 # point through the generic path.
-function intensitymap_analytic!(img::IntensityMap, m::ContinuousImage)
+function intensitymap_analytic!(img::ComradeBase.RectiMap, m::ContinuousImage)
     _resample!(img, make_map(m), m.kernel)
     return nothing
 end
 
-function intensitymap_analytic!(img::IntensityMap, m::MultiDomainImage)
+function intensitymap_analytic!(img::ComradeBase.RectiMap, m::MultiDomainImage)
     gcube = _cubegrid(m.grid, axisdims(img))
     cube = _paramcube(_onbase(m.params, m.grid, gcube), gcube)
     _resample!(img, IntensityMap(cube, gcube), m.kernel)

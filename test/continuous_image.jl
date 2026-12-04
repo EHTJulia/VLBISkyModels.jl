@@ -150,3 +150,18 @@ end
     loss(x) = sum(abs2, baseimage(intensitymap(ContinuousImage(IntensityMap(x, g), BSplinePulse{3}()), gout)))
     testgrad(loss, rand(16, 12))
 end
+
+@testset "ContinuousImage on unstructured points" begin
+    g = spatialgrid(10.0, 10.0, 16, 16)
+    pts = StructuredDomain((X = [0.0, 0.5, -2.1], Y = [0.1, -0.3, 1.7]))
+    c = ContinuousImage(intensitymap(Gaussian(), g), BSplinePulse{3}())
+    img = intensitymap(c, pts)
+    @test parent(img) ≈ [ComradeBase.intensity_point(c, p) for p in domainpoints(pts)]
+
+    ν₀ = 230.0e9
+    md = MultiDomainImage(intensitymap(Gaussian(), g), BSplinePulse{3}(), PolySpectral(1.5, ν₀))
+    ptsfr = StructuredDomain((X = [0.0, 0.5, -2.1], Y = [0.1, -0.3, 1.7], Fr = [ν₀, 2ν₀, 3ν₀]))
+    imgfr = intensitymap(md, ptsfr)
+    @test parent(imgfr) ≈ [ComradeBase.intensity_point(md, p) for p in domainpoints(ptsfr)]
+    @test parent(imgfr)[2] ≈ 2^1.5 * parent(img)[2]
+end
