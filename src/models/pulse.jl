@@ -19,7 +19,7 @@ isprimitive(::Type{<:Pulse}) = IsPrimitive()
 @inline intensity_point(p::Pulse, ps) = κ(p::Pulse, ps.X) * κ(p::Pulse, ps.Y)
 @inline visibility_point(p::Pulse, ps) = ω(p::Pulse, ps.U) * ω(p::Pulse, ps.V)
 
-fluxdensity(p::Pulse) = κfluxdensity(p)^2
+fluxdensity(k::Pulse, p::NamedTuple) = κfluxdensity(k)^2
 @inline radialextent(::Pulse) = 1
 @inline kernel_extent(p::Pulse) = radialextent(p), radialextent(p)
 

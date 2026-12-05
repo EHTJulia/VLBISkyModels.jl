@@ -129,7 +129,7 @@ function components(m::CompositeModel{M1, M2}) where
     return (components(m.m1)..., components(m.m2)...)
 end
 
-fluxdensity(m::AddModel) = _addvalues(fluxdensity(m.m1), fluxdensity(m.m2))
+fluxdensity(m::AddModel, p::NamedTuple) = _addvalues(fluxdensity(m.m1, p), fluxdensity(m.m2, p))
 
 _numeric_add(m1, m2, dims) = _addmaps(intensitymap(m1, dims), intensitymap(m2, dims))
 
@@ -285,7 +285,7 @@ smoothed(m, σ::Union{Number, DomainParams}) = convolved(
 
 @inline uv_combinator(::ConvolvedModel) = Base.:*
 
-fluxdensity(m::ConvolvedModel) = fluxdensity(m.m1) * fluxdensity(m.m2)
+fluxdensity(m::ConvolvedModel, p::NamedTuple) = fluxdensity(m.m1, p) * fluxdensity(m.m2, p)
 
 @inline function visibilitymap_numeric(
         model::ConvolvedModel{M1, M2},

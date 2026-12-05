@@ -17,6 +17,7 @@ imanalytic(::Type{<:ZeroModel}) = IsAnalytic()
 
 visibility_point(::ZeroModel{T}, args...) where {T} = complex(zero(T))
 intensity_point(::ZeroModel{T}, args...) where {T} = zero(T)
+fluxdensity(::ZeroModel{T}, p::NamedTuple) where {T} = zero(T)
 
 function visibilitymap_analytic(::ZeroModel{T}, p::AbstractSingleDomain) where {T}
     return Fill(zero(complex(T)), length(p.U))

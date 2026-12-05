@@ -769,7 +769,7 @@ end
             img2 = intensitymap(md2, gcube)
             @test parent(img2)[:, :, 1] ≈ parent(img1)[:, :, 1]
             @test parent(img2)[:, :, 2] ≈ 2 .* parent(img1)[:, :, 2]
-            @test fluxdensity(md2) ≈ fluxdensity(md)
+            @test fluxdensity(md2, (; Fr = 2 * ref)) ≈ 2 * fluxdensity(md, (; Fr = 2 * ref))
             @test eltype(md2) == Float64
 
             # Chaining onto an existing chain is the same model as building it flat.
@@ -1481,4 +1481,47 @@ end
         @test P{Float64}((fill(0.5, 3, 3),), c).index isa Tuple{Matrix{Float64}}
         @test P(0.5, c).index === (0.5,)
     end
+end
+
+@testset "fluxdensity at a point" begin
+    ν0 = 230.0e9
+    at(ν) = (; Fr = ν)
+    zerobaseline(ν) = (; U = 0.0, V = 0.0, Fr = ν)
+
+    @test fluxdensity(Gaussian()) === 1.0
+    @test fluxdensity(Gaussian(), at(ν0)) === 1.0
+    @test fluxdensity(ZeroModel()) === 0.0
+
+    mr = renormed(Gaussian(), MultiDomainParams(2.0, PolySpectral(1.0, ν0)))
+    @test fluxdensity(mr, at(ν0)) ≈ 2.0
+    @test fluxdensity(mr, at(2ν0)) ≈ 4.0
+    @test fluxdensity(mr, at(2ν0)) ≈ real(VLBISkyModels.visibility_point(mr, zerobaseline(2ν0)))
+    @test fluxdensity(Gaussian() + mr, at(2ν0)) ≈ 5.0
+    @test fluxdensity(convolved(mr, Gaussian()), at(2ν0)) ≈ 4.0
+    @test_throws "reads the `Fr` coordinate" fluxdensity(mr)
+
+    mrot = rotated(Gaussian(), MultiDomainParams(0.1, PolySpectral(1.0, ν0)))
+    @test fluxdensity(mrot, at(2ν0)) ≈ 1.0
+
+    # Q and U are measured against the sky axes, so rotating the source rotates them.
+    mp = PolarizedModel(Gaussian(), 0.2 * Gaussian(), ZeroModel(), 0.1 * Gaussian())
+    @test fluxdensity(mp) ≈ StokesParams(1.0, 0.2, 0.0, 0.1)
+    @test fluxdensity(rotated(mp, π / 4)) ≈ StokesParams(1.0, 0.0, 0.2, 0.1) atol = 1.0e-12
+    for ξ in (0.3, MultiDomainParams(0.3, PolySpectral(1.0, ν0)))
+        mpr = rotated(mp, ξ)
+        @test fluxdensity(mpr, at(2ν0)) ≈ map(real, VLBISkyModels.visibility_point(mpr, zerobaseline(2ν0)))
+    end
+
+    gXY = spatialgrid(10.0, 10.0, 8, 8)
+    base = rand(8, 8)
+    md = MultiDomainImage(IntensityMap(base, gXY), BSplinePulse{3}(), PolySpectral(1.0, ν0))
+    @test fluxdensity(md, at(ν0)) ≈ sum(base)
+    @test fluxdensity(md, at(2ν0)) ≈ 2 * sum(base)
+    @test_throws "reads the `Fr` coordinate" fluxdensity(md)
+
+    # An image with one plane per frequency uses the plane the point falls in.
+    cube = IntensityMap(rand(8, 8, 2), gXY ⊗ Fr([ν0, 2ν0]))
+    mc = ContinuousImage(cube, BSplinePulse{3}())
+    @test fluxdensity(mc, at(2ν0)) ≈ sum(cube[:, :, 2])
+    @test_throws "the point needs a `Fr` coordinate to pick its plane" fluxdensity(mc)
 end

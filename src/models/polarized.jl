@@ -31,8 +31,10 @@ struct PolarizedModel{TI, TQ, TU, TV} <: AbstractPolarizedModel
 end
 
 @inline radialextent(m::PolarizedModel) = radialextent(stokes(m, :I))
-@inline function fluxdensity(m::PolarizedModel)
-    return StokesParams(fluxdensity(m.I), fluxdensity(m.Q), fluxdensity(m.U), fluxdensity(m.V))
+@inline function fluxdensity(m::PolarizedModel, p::NamedTuple)
+    return StokesParams(
+        fluxdensity(m.I, p), fluxdensity(m.Q, p), fluxdensity(m.U, p), fluxdensity(m.V, p)
+    )
 end
 
 function Base.show(io::IO, model::PolarizedModel)
@@ -205,7 +207,7 @@ function ComradeBase.visibility_point(m::SingleStokes{M, S}, p) where {M, S}
 end
 
 radialextent(m::SingleStokes) = radialextent(m.model)
-fluxdensity(m::SingleStokes{M, S}) where {M, S} = getproperty(fluxdensity(m.model), S)
+fluxdensity(m::SingleStokes{M, S}, p::NamedTuple) where {M, S} = getproperty(fluxdensity(m.model, p), S)
 
 # Need this since rotations can be funky to we should rotate in polarization
 function ModifiedModel(m::SingleStokes{M, :Q}, mods::NTuple{N, <:ModelModifier}) where {M, N}

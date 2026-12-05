@@ -29,7 +29,7 @@ Note that if the geometric model isn't **analytic** then the usual methods liste
 in [`ComradeBase.AbstractModel`](@ref) for non-analytic models need to be implemented.
 """
 abstract type GeometricModel{T} <: AbstractModel end
-@inline fluxdensity(::GeometricModel{T}) where {T} = one(T)
+@inline fluxdensity(::GeometricModel{T}, p::NamedTuple) where {T} = one(paramtype(T))
 
 @inline visanalytic(::Type{<:GeometricModel}) = IsAnalytic()
 @inline imanalytic(::Type{<:GeometricModel}) = IsAnalytic()
@@ -219,7 +219,7 @@ The type of the output is given by `T` and if not given defaults to `Float64`
 Butterworth{N}() where {N} = Butterworth{N, Float64}()
 
 radialextent(::Butterworth{N, T}) where {N, T} = convert(T, 5)
-fluxdensity(::Butterworth{N, T}) where {N, T} = one(T)
+fluxdensity(::Butterworth{N, T}, p::NamedTuple) where {N, T} = one(paramtype(T))
 
 visanalytic(::Type{<:Butterworth}) = IsAnalytic()
 imanalytic(::Type{<:Butterworth}) = NotAnalytic()

@@ -57,7 +57,7 @@ end
 @inline function domaincoord(p, n::Symbol, fam)
     hasproperty(p, n) || throw(
         ArgumentError(
-            "`$(nameof(typeof(fam)))` reads the `$n` coordinate, but it is evaluated at a point with coordinates $(keys(p)); evaluate it on a grid with a `$n` dim or a domain with a `$n` coordinate"
+            "`$(nameof(typeof(fam)))` reads the `$n` coordinate, but it is evaluated at a point with coordinates $(keys(p)); evaluate it on a grid or domain with a `$n` coordinate, or pass one in the point, e.g. `fluxdensity(m, (; $n = …))`"
         )
     )
     return getproperty(p, n)

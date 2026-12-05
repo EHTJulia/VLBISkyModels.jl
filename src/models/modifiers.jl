@@ -127,8 +127,15 @@ true
 basemodel(model::ModifiedModel) = ModifiedModel(model.model, Base.front(model.transform))
 basemodel(model::ModifiedModel{M, Tuple{}}) where {M} = model
 
-fluxdensity(m::ModifiedModel) = fluxdensity(m.model) * mapreduce(fluxdensity, Base.:*, m.transform)
-fluxdensity(::ModelModifier{T}) where {T} = one(T)
+function fluxdensity(m::M, p::NamedTuple) where {M <: ModifiedModel}
+    ispol = ispolarized(M)
+    scale = mapfoldl(t -> fluxscale(ispol, t, p), *, m.transform; init = Iden())
+    return scale * fluxdensity(m.model, p)
+end
+
+# The factor a modifier applies to the flux density of the model it wraps: its `scale_uv` at
+# zero baseline.
+fluxscale(ispol, ::ModelModifier, p) = Iden()
 
 radialextent(m::ModifiedModel) = radialextent_modified(radialextent(m.model), m.transform)
 
@@ -363,7 +370,7 @@ Base.:/(model::AbstractModel, f::ModNum) = renormed(model, inv(f))
 # Base.:*(model::ModifiedModel, f::Number) = renormed(model.model, model.scale*f)
 # Overload the unary negation operator to be the same model with negative flux density
 Base.:-(model::AbstractModel) = renormed(model, -1)
-fluxdensity(t::Renormalize) = t.scale
+fluxscale(ispol, t::Renormalize, p) = scale_uv(ispol, t, p)
 
 @inline transform_image(m, ::Renormalize, p) = p
 @inline transform_uv(m, ::Renormalize, p) = p
@@ -524,4 +531,5 @@ end
     s, c = sincos(getparam(model, :ξ, p))
     return spinor2_rotate(c, s)
 end
+fluxscale(ispol, t::Rotate, p) = scale_uv(ispol, t, p)
 @inline radialextent_modified(r::Number, ::Rotate) = r

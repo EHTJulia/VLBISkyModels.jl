@@ -24,9 +24,10 @@ abstract type AbstractImageTemplate <: ComradeBase.AbstractModel end
 visanalytic(::Type{<:AbstractImageTemplate}) = NotAnalytic()
 imanalytic(::Type{<:AbstractImageTemplate}) = IsAnalytic()
 
-function fluxdensity(m::AbstractImageTemplate)
+function fluxdensity(m::AbstractImageTemplate, p::NamedTuple)
     g = spatialgrid(2radialextent(m), 2radialextent(m), 512, 512)
-    return fluxdensity(intensitymap(m, g))
+    dx, dy = pixelsizes(g)
+    return sum(q -> intensity_point(m, merge(q, p)), domainpoints(g)) * dx * dy
 end
 
 include(joinpath(@__DIR__, "image.jl"))

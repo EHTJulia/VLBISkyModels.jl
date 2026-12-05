@@ -15,7 +15,9 @@ struct MultiComponentModel{M <: AbstractModel, F, V <: AbstractVector} <: Abstra
     y::V
 end
 
-fluxdensity(m::MultiComponentModel) = fluxdensity(m.base) * sum(m.fluxdensity)
+function fluxdensity(m::MultiComponentModel, p::NamedTuple)
+    return fluxdensity(m.base, p) * sum(getparam(m, :fluxdensity, p))
+end
 function radialextent(m::MultiComponentModel)
     return 2 * maximum(x -> hypot(x...), zip(m.x, m.y)) + radialextent(m.base)
 end

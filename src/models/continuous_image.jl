@@ -109,7 +109,12 @@ end
 ComradeBase.ispolarized(::Type{<:ContinuousImage{P}}) where {P} = _ispol(paramtype(P))
 @inline _ispol(::Type{<:StokesParams}) = IsPolarized()
 @inline _ispol(::Type{<:Number}) = NotPolarized()
-ComradeBase.fluxdensity(m::ContinuousImage) = fluxdensity(make_map(m)) * fluxdensity(m.kernel)
+# Sums the plane that `intensity_point` would use for `p`; `X` and `Y` are the grid's first dims.
+function ComradeBase.fluxdensity(m::ContinuousImage, p::NamedTuple)
+    ks, pp = pointplanes(m.grid, p)
+    vals = build_param(m.params, pp)
+    return sum(view(vals, :, :, ks...)) * fluxdensity(m.kernel, p)
+end
 
 function ComradeBase.stokes(cimg::ContinuousImage, v)
     return ContinuousImage(stokes(make_map(cimg), v), cimg.kernel)
