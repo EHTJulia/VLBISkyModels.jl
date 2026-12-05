@@ -87,15 +87,18 @@ function _planeindex((iminds, visinds), M, K)
     return plane
 end
 
+# A visibility dim batches with the image plane dim of the same name when it has the same
+# length and its column j reads plane j; otherwise each point keeps its own plane indices.
 function _batchplanes(plane, imgdomain, visdomain)
-    pnames = map(DD.name, DD.otherdims(imgdomain, (X, Y)))
+    pdims = DD.otherdims(imgdomain, (X, Y))
+    pnames = map(DD.name, pdims)
     vdims = DD.otherdims(visdomain, Rec)
     batched = map(d -> something(findfirst(==(DD.name(d)), pnames), 0), vdims)
     sz = size(visdomain)
     full = reshape(plane, sz..., length(pnames))
     onetoone = all(eachindex(batched)) do i
         k = batched[i]
-        k > 0 || return false
+        k > 0 && sz[i + 1] == length(pdims[k]) || return false
         cols = selectdim(full, ndims(full), k)
         return all(I -> cols[I] == I[i + 1], CartesianIndices(cols))
     end

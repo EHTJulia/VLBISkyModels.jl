@@ -170,6 +170,21 @@ end
         @test Array(baseimage(visr)) ≈ baseimage(vis)
     end
 
+    @testset "(Rec, Fr) domain on some of the image's planes" begin
+        g = spatialgrid(10.0, 10.0, 16, 16)
+        frs = [1.0, 2.0, 3.0, 4.0] .* 1.0e11
+        n = 30
+        ft(gf, img) = VLBISkyModels.applyft(VLBISkyModels.forward_plan(gf), img)
+        for (nimg, vfr) in ((4, frs[1:2]), (4, frs[2:3]), (3, frs[1:2]))
+            gcube = g ⊗ Fr(frs[1:nimg])
+            img = IntensityMap(rand(16, 16, nimg), gcube)
+            d = StructuredDomain((Rec(n), Fr(vfr)); U = randn(n, 2) ./ 10, V = randn(n, 2) ./ 10)
+            gr = FourierDualDomain(gcube, Reactant.to_rarray(d), VLBISkyModels.ReactantNUFFTAlg(Float64; reltol = 1.0e-10))
+            vr = @jit ft(gr, IntensityMap(Reactant.to_rarray(parent(img)), gcube))
+            @test Array(vr) ≈ ft(FourierDualDomain(gcube, d, DFTAlg()), img)
+        end
+    end
+
     @testset "time-variable images" begin
         pulse = BSplinePulse{3}()
         gs = spatialgrid(10.0, 10.0, 16, 16)
