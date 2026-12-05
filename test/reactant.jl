@@ -185,6 +185,23 @@ end
         end
     end
 
+    @testset "visibility plane dims in either order" begin
+        g = spatialgrid(10.0, 10.0, 16, 16)
+        frs = [1.0, 2.0] .* 1.0e11
+        ts = [0.5, 1.5]
+        gcube = g ⊗ Ti(ts) ⊗ Fr(frs)
+        img = IntensityMap(rand(16, 16, 2, 2), gcube)
+        imgr = IntensityMap(Reactant.to_rarray(parent(img)), gcube)
+        ft(gf, im) = VLBISkyModels.applyft(VLBISkyModels.forward_plan(gf), im)
+        n = 20
+        for vd in ((Rec(n), Ti(ts), Fr(frs)), (Rec(n), Fr(frs), Ti(ts)))
+            d = StructuredDomain(vd; U = randn(n, 2, 2) ./ 10, V = randn(n, 2, 2) ./ 10)
+            gr = FourierDualDomain(gcube, Reactant.to_rarray(d), VLBISkyModels.ReactantNUFFTAlg(Float64; reltol = 1.0e-10))
+            @test length(VLBISkyModels.getplan(VLBISkyModels.forward_plan(gr)).batched) == 2
+            @test Array(@jit(ft(gr, imgr))) ≈ ft(FourierDualDomain(gcube, d, DFTAlg()), img)
+        end
+    end
+
     @testset "time-variable images" begin
         pulse = BSplinePulse{3}()
         gs = spatialgrid(10.0, 10.0, 16, 16)

@@ -437,14 +437,18 @@ function _interp_blocks(plan::NUFFTPlan{T, 2}, fw::AbstractArray, start::Abstrac
         end
     end
     stack = isempty(batched) ? padded : Reactant.Ops.reshape(padded, shape...)
+    # The pairs (block dim, point dim) are matched by position; StableHLO wants them listed
+    # in block-dim order, which differs from the point dims' order when the visibility
+    # domain lists its plane dims in a different order from the image.
+    order = sortperm(blockdims)
 
     vals = Reactant.Ops.@opcall gather(
         stack,
         Reactant.promote_to(Reactant.TracedRArray{Int, nb + 1}, start);
         offset_dims = collect(Int64, (nb + 1):(nb + 3)),
         collapsed_slice_dims = within,
-        operand_batching_dims = blockdims,
-        start_indices_batching_dims = collect(Int64, 2:nb),
+        operand_batching_dims = blockdims[order],
+        start_indices_batching_dims = collect(Int64, 2:nb)[order],
         start_index_map = Int64[1, 2, 3, within...],
         index_vector_dim = Int64(nb + 1),
         slice_sizes = Int64[w, w, 2, ones(Int64, length(shape) - 3)...],
