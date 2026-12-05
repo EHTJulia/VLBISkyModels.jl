@@ -98,5 +98,8 @@
         imgs = [copy(img2) for _ in 1:10]
         cmimg = centroid_mean(imgs)
         @test isapprox(img, cmimg, rtol = 1.0e-2)
+
+        cube = IntensityMap(rand(8, 8, 2), spatialgrid(10.0, 10.0, 8, 8) ⊗ Fr([1.0e11, 2.0e11]))
+        @test_throws "center_image centers a single (X, Y) image, got dims (:X, :Y, :Fr)" center_image(cube)
     end
 end

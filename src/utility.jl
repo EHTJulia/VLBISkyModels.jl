@@ -10,11 +10,15 @@ end
 """
     center_image(img::IntensityMap)
 
-centers the `img` such that the centroid of the image is approximately at the origin.
+centers the `img` such that the centroid of the image is approximately at the origin. `img`
+must be a single (X, Y) image.
 """
-function center_image(img::IntensityMap)
+function center_image(img::ComradeBase.SpatialIntensityMap)
     x, y = centroid(img)
     return modify(img, Shift(-x, -y))
+end
+function center_image(img::IntensityMap)
+    throw(ArgumentError("center_image centers a single (X, Y) image, got dims $(map(DD.name, dims(img)))"))
 end
 
 # This is an internal struct that is use to modify IntensityMaps so that we can hook into
