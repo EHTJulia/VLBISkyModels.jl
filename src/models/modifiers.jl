@@ -315,12 +315,9 @@ end
 @inline function scale_uv(m, transform::Shift, p)
     @unpack_params Δx, Δy = transform(p)
     (; U, V) = p
-    T = typeof(Δx)
-    return exp(
-        T(2)im * T(π) *
-            (U * Δx + V * Δy)
-    ) *
-        unitscale(T, m)
+    ϕ = U * Δx + V * Δy
+    T = typeof(ϕ)
+    return exp(T(2)im * T(π) * ϕ) * unitscale(T, m)
 end
 
 """

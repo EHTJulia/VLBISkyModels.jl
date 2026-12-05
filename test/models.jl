@@ -369,6 +369,10 @@ end
             ComradeBase.intensity_point(mb, (X = 0.4, Y = 0.4))
         testft_nonan(mbs)
 
+        p = (U = 0.1, V = 0.2)
+        @test ComradeBase.visibility_point(shifted(Gaussian(), 1, 0), p) ≈
+            ComradeBase.visibility_point(shifted(Gaussian(), 1.0, 0.0), p)
+
         foo(x) = sum(abs2, VLBISkyModels.visibilitymap_analytic(shifted(ma, x[1], x[2]), g))
         x = rand(2)
         foo(x)
