@@ -92,7 +92,7 @@ convolve!(img, Gaussian())
 ```
 
 # Notes
-This method does not automatically pad your image. If there is substantial flux at the boundaries
+This method does not automatically pad your image. If there is substantial flux density at the boundaries
 you will start to see artifacts.
 """
 function convolve!(img::IntensityMap{<:Real}, m::AbstractModel)
@@ -132,7 +132,7 @@ convolve(img, Gaussian())
 For the inplace version of the function see [`convolve!`](@ref)
 
 # Notes
-This method does not automatically pad your image. If there is substantial flux at the boundaries
+This method does not automatically pad your image. If there is substantial flux density at the boundaries
 you will start to see artifacts.
 """
 function convolve(img::IntensityMap{<:Real}, m::AbstractModel)

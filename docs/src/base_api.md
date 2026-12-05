@@ -19,7 +19,7 @@ CurrentModule = ComradeBase
 ## Model API
 
 ```@docs
-ComradeBase.flux
+ComradeBase.fluxdensity
 ComradeBase.visibility
 ComradeBase.dualmap
 ComradeBase.visibilitymap

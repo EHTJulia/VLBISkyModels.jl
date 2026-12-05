@@ -71,11 +71,11 @@ size = getparam(m, :size, p) # identical to @unpack_params size = m(p)
 
 Additionally, most models in `VLBISkyModels` has two additional functions one can implement if possible:
 
- 1. `flux(m::MyGaussian)`: This defines the flux of a model. If this isn't defined, the model won't have a flux until an image is created. For a Gaussian, the definition is `flux(::MyGaussian) = 1.0`.
+ 1. `fluxdensity(m::MyGaussian)`: This defines the flux density of a model. If this isn't defined, the model won't have a flux density until an image is created. For a Gaussian, the definition is `fluxdensity(::MyGaussian) = 1.0`.
  2. `radialextent(::MyGaussian)`: This defines the model's default radial extent. For a Gaussian, we will consider the radial extent to be $5σ$, so `radialextent(m::MyGaussian) = 5.0*m.size`. Although note that for a frequency dependent Gaussian this will not work correctly.
 
 This completely defines the model interface for `VLBISkyModels`. With this, you can call the usual user API to evaluate, fit, and plot the model. Additionally, we can start talking about
-adding multiple Gaussians and modifying them. For instance, with a flux of 2 Jy. This can be created by `VLBISkyModels` as follows:
+adding multiple Gaussians and modifying them. For instance, with a flux density of 2 Jy. This can be created by `VLBISkyModels` as follows:
 
 ```julia
 using Plots

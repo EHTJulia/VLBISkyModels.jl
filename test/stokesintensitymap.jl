@@ -29,7 +29,7 @@
 #     @test pixelsizes(img) == pixelsizes(simg)
 #     @test fieldofview(img) == fieldofview(simg)
 #     @test domainpoints(simg) == domainpoints(g)
-#     @test flux(simg) ≈ flux(img)
+#     @test fluxdensity(simg) ≈ fluxdensity(img)
 
 #     simg[1] = StokesParams(0.0, 0.0, 0.0, 0.0)
 #     @test simg[1] == StokesParams(0.0, 0.0, 0.0, 0.0)

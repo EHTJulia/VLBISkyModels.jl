@@ -35,7 +35,7 @@ function InterpolatedModel(
 end
 
 radialextent(m::InterpolatedModel) = radialextent(m.model)
-flux(m::InterpolatedModel) = flux(m.model)
+fluxdensity(m::InterpolatedModel) = fluxdensity(m.model)
 
 function build_intermodel(img::IntensityMap, plan, alg::FFTAlg, pulse = DeltaPulse())
     vis = applyft(plan, img)

@@ -8,7 +8,7 @@ expansion in time about the reference epoch `t0`, `η = ∑ₙ index[n] * (Ti - 
     inverse(link)(link(base) + η) + p0
 
 where `Ti` is the time it is evaluated at. With the default `link = log` this is
-`base * exp(η) + p0`, which keeps the sign of the base, as a flux needs; it is computed in
+`base * exp(η) + p0`, which keeps the sign of the base, as a flux density needs; it is computed in
 that form, so a zero or negative base works. With `link = identity` it is `base + η + p0`, a
 drift such as the proper motion of a position. Like [`PolySpectral`](@ref) it has no value until
 [`MultiDomainParams`](@ref) pairs it with a base, and it composes with other families in one
@@ -35,7 +35,7 @@ for an image whose own grid has a `Ti` dim, which uses the point's plane.
 
 # Examples
 ```julia
-# A source whose flux decays at a rate of 0.2 per hour from t0 = 1 h.
+# A source whose flux density decays at a rate of 0.2 per hour from t0 = 1 h.
 MultiDomainParams(1.0, PolyTemporal(-0.2, 1.0))
 
 # A component moving 0.5 μas per hour in x from x0 at t0 = 1 h.

@@ -201,7 +201,7 @@ Makie.@recipe PolImage (img::IntensityMap{<:StokesParams},) begin
     pcolormap = Makie.automatic
     "Number of polarization markers along the longer image axis; the shorter axis gets the same spacing"
     nvec = 30
-    "Minimal flux fraction to show ticks"
+    "Minimal flux density fraction to show ticks"
     min_frac = 0.1
     "Minimal polarization fraction to show ticks"
     min_pol_frac = 0.1

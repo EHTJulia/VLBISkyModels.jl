@@ -127,8 +127,8 @@ true
 basemodel(model::ModifiedModel) = ModifiedModel(model.model, Base.front(model.transform))
 basemodel(model::ModifiedModel{M, Tuple{}}) where {M} = model
 
-flux(m::ModifiedModel) = flux(m.model) * mapreduce(flux, Base.:*, m.transform)
-flux(::ModelModifier{T}) where {T} = one(T)
+fluxdensity(m::ModifiedModel) = fluxdensity(m.model) * mapreduce(fluxdensity, Base.:*, m.transform)
+fluxdensity(::ModelModifier{T}) where {T} = one(T)
 
 radialextent(m::ModifiedModel) = radialextent_modified(radialextent(m.model), m.transform)
 
@@ -207,7 +207,7 @@ function that allows you to apply a sequence of model transformation for example
 modify(Gaussian(), Stretch(2.0, 1.0), Rotate(π/4), Shift(1.0, 2.0), Renorm(2.0))
 ```
 will create a asymmetric Gaussian with position angle `π/4` shifted to the position
-(1.0, 2.0) with a flux of 2 Jy. This is similar to Flux's chain.
+(1.0, 2.0) with a flux density of 2 Jy. This is similar to Flux's chain.
 """
 function modify(m::AbstractModel, transforms...)
     return ModifiedModel(m, transforms)
@@ -323,7 +323,7 @@ end
 """
     $(TYPEDEF)
 
-Renormalizes the flux of the model to the new value `scale*flux(model)`.
+Renormalizes the flux density of the model to the new value `scale*fluxdensity(model)`.
 We have also overloaded the Base.:* operator as syntactic sugar
 although I may get rid of this.
 
@@ -341,7 +341,7 @@ end
 """
     $(SIGNATURES)
 
-Renormalizes the model `m` to have total flux `f*flux(m)`.
+Renormalizes the model `m` to have total flux density `f*fluxdensity(m)`.
 This can also be done directly by calling `Base.:*` i.e.,
 
 ```julia-repl
@@ -361,9 +361,9 @@ Base.:/(model::AbstractModel, f::ModNum) = renormed(model, inv(f))
 # Dispatch on RenormalizedModel so that I just make a new RenormalizedModel with a different f
 # This will make it easier on the compiler.
 # Base.:*(model::ModifiedModel, f::Number) = renormed(model.model, model.scale*f)
-# Overload the unary negation operator to be the same model with negative flux
+# Overload the unary negation operator to be the same model with negative flux density
 Base.:-(model::AbstractModel) = renormed(model, -1)
-flux(t::Renormalize) = t.scale
+fluxdensity(t::Renormalize) = t.scale
 
 @inline transform_image(m, ::Renormalize, p) = p
 @inline transform_uv(m, ::Renormalize, p) = p
@@ -386,7 +386,7 @@ end
 
 Stretched the model in the x and y directions, i.e. the new intensity is
     Iₛ(x,y) = 1/(αβ) I(x/α, y/β),
-where were renormalize the intensity to preserve the models flux.
+where were renormalize the intensity to preserve the models flux density.
 
 # Example
 ```julia-repl
@@ -418,7 +418,7 @@ Stretch(r) = Stretch(r, r)
 
 Stretches the model `m` according to the formula
     Iₛ(x,y) = 1/(αβ) I(x/α, y/β),
-where were renormalize the intensity to preserve the models flux.
+where were renormalize the intensity to preserve the models flux density.
 """
 stretched(model, α, β) = ModifiedModel(model, Stretch(α, β))
 stretched(model, α) = stretched(model, α, α)

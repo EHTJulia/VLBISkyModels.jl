@@ -82,7 +82,7 @@ function testmodel(
     img2 = similar(img)
     intensitymap!(img2, m)
     @test eltype(img) === Float64
-    @test isapprox(flux(m), flux(img), atol = atol)
+    @test isapprox(fluxdensity(m), fluxdensity(img), atol = atol)
     @test isapprox(maximum(parent(img) .- parent(img2)), 0, atol = 1.0e-8)
     dx, dy = pixelsizes(img)
     dx = max(VLBISkyModels.radialextent(m) / 128, dx)

@@ -54,7 +54,7 @@ using ComradeBase: AbstractDomain, AbstractSingleDomain, AbstractRectiGrid,
     AbstractModel, AbstractPolarizedModel,
     StructuredDomain, RectiGrid
 
-import ComradeBase: flux, radialextent, intensitymap, intensitymap!,
+import ComradeBase: fluxdensity, radialextent, intensitymap, intensitymap!,
     intensitymap_analytic, intensitymap_analytic!,
     intensitymap_numeric, intensitymap_numeric!,
     visibilitymap, visibilitymap!,

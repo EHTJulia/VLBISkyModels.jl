@@ -116,7 +116,7 @@ end
 
     gbg = spatialgrid(12.1, 12.1, 96, 96)
     @test collect(centroid(img)) ≈ collect(centroid(img, gbg)) rtol = 1.0e-3
-    @test flux(img) ≈ flux(img, gbg) rtol = 1.0e-4
+    @test fluxdensity(img) ≈ fluxdensity(img, gbg) rtol = 1.0e-4
 end
 
 @testset "separable resampling agrees with the support window" begin
@@ -186,6 +186,6 @@ end
         parent(visibilitymap(pci, fd)) .* [ComradeBase.visibility_point(Gaussian(), p) for p in domainpoints(uv)]
 
     cmimg = intensitymap(cm, g)
-    @test sum(cmimg) ≈ flux(cm) rtol = 1.0e-3
+    @test sum(cmimg) ≈ fluxdensity(cm) rtol = 1.0e-3
     @test parent(cmimg) ≈ parent(ref) rtol = 2.0e-2
 end

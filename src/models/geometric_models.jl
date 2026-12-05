@@ -29,7 +29,7 @@ Note that if the geometric model isn't **analytic** then the usual methods liste
 in [`ComradeBase.AbstractModel`](@ref) for non-analytic models need to be implemented.
 """
 abstract type GeometricModel{T} <: AbstractModel end
-@inline flux(::GeometricModel{T}) where {T} = one(T)
+@inline fluxdensity(::GeometricModel{T}) where {T} = one(T)
 
 @inline visanalytic(::Type{<:GeometricModel}) = IsAnalytic()
 @inline imanalytic(::Type{<:GeometricModel}) = IsAnalytic()
@@ -37,7 +37,7 @@ abstract type GeometricModel{T} <: AbstractModel end
 """
     $(TYPEDEF)
 
-Gaussian with unit standard deviation and flux.
+Gaussian with unit standard deviation and flux density.
 
 By default if T isn't given, `Gaussian` defaults to `Float64`
 """
@@ -61,7 +61,7 @@ end
     $(TYPEDEF)
 
 Constructs a model whose intensity profile is the two dimensional T distriburtion
-with degrees of freedom `s`. The normalization is such that the flux is unity.
+with degrees of freedom `s`. The normalization is such that the flux density is unity.
 
 The intensity profile is given by
 
@@ -103,7 +103,7 @@ Tophat disk geometrical model, i.e. the intensity profile
 ```math
     I(x,y) = \begin{cases} \pi^{-1} & x^2+y^2 < 1 \\ 0 & x^2+y^2 \geq 0 \end{cases}
 ```
-i.e. a unit radius and unit flux disk.
+i.e. a unit radius and unit flux density disk.
 
 By default if T isn't given, `Disk` defaults to `Float64`
 """
@@ -133,7 +133,7 @@ Tophat disk geometrical model, i.e. the intensity profile
 ```math
     I(x,y) = \begin{cases} \pi^{-1} & x^2+y^2 < 1 \\ 0 & x^2+y^2 \geq 0 \end{cases}
 ```
-i.e. a unit radius and unit flux disk.
+i.e. a unit radius and unit flux density disk.
 
 By default if T isn't given, `Disk` defaults to `Float64`
 """
@@ -179,7 +179,7 @@ radialextent(::SlashedDisk{T}) where {T} = convert(paramtype(T), 3)
 
 A infinitely thin ring model, whose expression in the image domain is
     I(r,θ) = δ(r - 1)/2π
-i.e. a unit radius and flux delta ring.
+i.e. a unit radius and flux density delta ring.
 
 By default if `T` isn't given, `Gaussian` defaults to `Float64`
 """
@@ -219,7 +219,7 @@ The type of the output is given by `T` and if not given defaults to `Float64`
 Butterworth{N}() where {N} = Butterworth{N, Float64}()
 
 radialextent(::Butterworth{N, T}) where {N, T} = convert(T, 5)
-flux(::Butterworth{N, T}) where {N, T} = one(T)
+fluxdensity(::Butterworth{N, T}) where {N, T} = one(T)
 
 visanalytic(::Type{<:Butterworth}) = IsAnalytic()
 imanalytic(::Type{<:Butterworth}) = NotAnalytic()
@@ -232,7 +232,7 @@ end
 
 """
     $(TYPEDEF)
-m-ring geometric model. This is a infinitely thin unit flux delta ring
+m-ring geometric model. This is a infinitely thin unit flux density delta ring
 whose angular structure is given by a Fourier expansion. That is,
 
     I(r,θ) = (2π)⁻¹δ(r-1)∑ₙ(αₙcos(nθ) - βₙsin(nθ))
@@ -406,15 +406,15 @@ function Crescent(router, rinner, shift, floor)
         stretched(Disk{T}(), rinner, rinner) * ((1 - floor) * T(π) * rinner^2),
         shift, zero(typeof(shift))
     )
-    return m / flux(m)
+    return m / fluxdensity(m)
 end
 
 """
     $(TYPEDEF)
 Creates the ConcordanceCrescent model, i.e. a flat-top crescent
 with a displacment and a slash and shadow depth.
-Note this creates a crescent with unit flux.
-If you want a different flux please use the `renomed`
+Note this creates a crescent with unit flux density.
+If you want a different flux density please use the `renomed`
 modifier.
 
 ## Fields
@@ -551,7 +551,7 @@ a compact core with a one- or two-sided jet. The intensity is
     I(r, θ) = exp(-a(θ) log(1 + r²) - τ r²),    a(θ) = s + ∑ₙ (αₙ cos(nθ) - βₙ sin(nθ))
 
 with `θ` measured as in [`MRing`](@ref). The core radius is 1 (use `Stretch` to set it), so
-`I(0) = 1` and the flux is not normalized. Along each direction the profile falls as
+`I(0) = 1` and the flux density is not normalized. Along each direction the profile falls as
 `r^(-2a(θ))` outside the core until the taper takes over; the `n = 1` terms make the jet
 one-sided, the `n = 2` terms two-sided, and a negative `a(θ)` makes the intensity rise
 outward. `log I` is linear in `s`, `α`, `β` and `τ`.

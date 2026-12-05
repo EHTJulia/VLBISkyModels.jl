@@ -15,7 +15,7 @@ Any implementation of a composite type must define the following methods:
 - ComradeBase.intensity_point if model intensity is `IsAnalytic`
 - intensitymap_numeric! if model intensity is `NotAnalytic`
 - intensitymap_numeric if model intensity is `NotAnalytic`
-- flux
+- fluxdensity
 - radialextent
 
 In addition there are additional optional methods a person can define if needed:
@@ -129,7 +129,7 @@ function components(m::CompositeModel{M1, M2}) where
     return (components(m.m1)..., components(m.m2)...)
 end
 
-flux(m::AddModel) = _addvalues(flux(m.m1), flux(m.m2))
+fluxdensity(m::AddModel) = _addvalues(fluxdensity(m.m1), fluxdensity(m.m2))
 
 _numeric_add(m1, m2, dims) = _addmaps(intensitymap(m1, dims), intensitymap(m2, dims))
 
@@ -285,7 +285,7 @@ smoothed(m, σ::Union{Number, DomainParams}) = convolved(
 
 @inline uv_combinator(::ConvolvedModel) = Base.:*
 
-flux(m::ConvolvedModel) = flux(m.m1) * flux(m.m2)
+fluxdensity(m::ConvolvedModel) = fluxdensity(m.m1) * fluxdensity(m.m2)
 
 @inline function visibilitymap_numeric(
         model::ConvolvedModel{M1, M2},

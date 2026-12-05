@@ -97,7 +97,7 @@ cimg = MultiDomainImage(base, BSplinePulse{3}(), dom)
 """ MultiDomainImage
 
 make_map(cimg::ContinuousImage) = IntensityMap(cimg.params, cimg.grid)
-# The base image at the reference domain point; `size`, `flux`, etc. describe it.
+# The base image at the reference domain point; `size`, `fluxdensity`, etc. describe it.
 make_map(cimg::MultiDomainImage) = IntensityMap(cimg.params.base, cimg.grid)
 
 function Base.show(io::IO, img::ContinuousImage)
@@ -109,7 +109,7 @@ end
 ComradeBase.ispolarized(::Type{<:ContinuousImage{P}}) where {P} = _ispol(paramtype(P))
 @inline _ispol(::Type{<:StokesParams}) = IsPolarized()
 @inline _ispol(::Type{<:Number}) = NotPolarized()
-ComradeBase.flux(m::ContinuousImage) = flux(make_map(m)) * flux(m.kernel)
+ComradeBase.fluxdensity(m::ContinuousImage) = fluxdensity(make_map(m)) * fluxdensity(m.kernel)
 
 function ComradeBase.stokes(cimg::ContinuousImage, v)
     return ContinuousImage(stokes(make_map(cimg), v), cimg.kernel)

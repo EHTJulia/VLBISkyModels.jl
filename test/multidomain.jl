@@ -769,7 +769,7 @@ end
             img2 = intensitymap(md2, gcube)
             @test parent(img2)[:, :, 1] ≈ parent(img1)[:, :, 1]
             @test parent(img2)[:, :, 2] ≈ 2 .* parent(img1)[:, :, 2]
-            @test flux(md2) ≈ flux(md)
+            @test fluxdensity(md2) ≈ fluxdensity(md)
             @test eltype(md2) == Float64
 
             # Chaining onto an existing chain is the same model as building it flat.

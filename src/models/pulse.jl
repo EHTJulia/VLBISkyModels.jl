@@ -19,7 +19,7 @@ isprimitive(::Type{<:Pulse}) = IsPrimitive()
 @inline intensity_point(p::Pulse, ps) = κ(p::Pulse, ps.X) * κ(p::Pulse, ps.Y)
 @inline visibility_point(p::Pulse, ps) = ω(p::Pulse, ps.U) * ω(p::Pulse, ps.V)
 
-flux(p::Pulse) = κflux(p)^2
+fluxdensity(p::Pulse) = κfluxdensity(p)^2
 @inline radialextent(::Pulse) = 1
 @inline kernel_extent(p::Pulse) = radialextent(p), radialextent(p)
 
@@ -31,7 +31,7 @@ dicrete Fourier transform
 struct DeltaPulse{T} <: Pulse end
 DeltaPulse() = DeltaPulse{Float64}()
 # This should really be a delta function but whatever
-κflux(::DeltaPulse{T}) where {T} = one(T)
+κfluxdensity(::DeltaPulse{T}) where {T} = one(T)
 @inline κ(::DeltaPulse{T}, x) where {T} = ifelse(abs(x) < 0.5, one(T), zero(T))
 @inline ω(::DeltaPulse{T}, u) where {T} = complex(one(T))
 @inline kernel_extent(::DeltaPulse{T}) where {T} = (one(T), one(T))
@@ -64,7 +64,7 @@ BSplinePulse{N}() where {N} = BSplinePulse{N, Float64}()
         Val((N + 1))
     )
 )
-@inline κflux(::BSplinePulse) = 1.0
+@inline κfluxdensity(::BSplinePulse) = 1.0
 
 @inline κ(::BSplinePulse{0}, x::T) where {T} = ifelse(abs(x) < 0.5, one(T), zero(T))
 
@@ -147,7 +147,7 @@ struct RaisedCosinePulse{T} <: Pulse
 end
 RaisedCosinePulse(rolloff) = RaisedCosinePulse{typeof(rolloff)}(rolloff)
 
-κflux(::Pulse) = 1
+κfluxdensity(::Pulse) = 1
 
 RaisedCosinePulse() = RaisedCosinePulse{Float64}(0.5)
 

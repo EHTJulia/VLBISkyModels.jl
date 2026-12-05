@@ -4,11 +4,11 @@ import ComradeBase: AbstractModel, IsAnalytic, NotAnalytic,
     AbstractDomain
 import ComradeBase: visibility_point,
     intensitymap, intensitymap!, intensity_point,
-    flux
+    fluxdensity
 
 export visibility, amplitude, closure_phase, logclosure_amplitude, bispectrum,
     visibilitymap, amplitudemap, closure_phasemap, logclosure_amplitudemap, bispectrummap,
-    flux, intensitymap, intensitymap!
+    fluxdensity, intensitymap, intensitymap!
 
 include(joinpath(@__DIR__, "multidomain", "multidomain.jl"))
 include(joinpath(@__DIR__, "pulse.jl"))

@@ -11,7 +11,7 @@ function test_template(θ::ComradeBase.AbstractModel; npix = 128, fov = 120.0)
     g = spatialgrid(fov, fov, npix, npix)
     # VLBISkyModels.__extract_tangent(θ)
     @inferred intensitymap(θ, g)
-    flux(θ)
+    fluxdensity(θ)
     return ComradeBase.visanalytic(typeof(θ))
 end
 
@@ -219,9 +219,9 @@ end
     test_template(θ)
 end
 
-@testset "template flux covers the radial extent" begin
+@testset "template flux density covers the radial extent" begin
     for t in (RingTemplate(RadialGaussian(0.1), AzimuthalUniform()), GaussianRing(0.2))
         r = ComradeBase.radialextent(t)
-        @test flux(t) ≈ sum(intensitymap(t, spatialgrid(4r, 4r, 1024, 1024))) rtol = 1.0e-3
+        @test fluxdensity(t) ≈ sum(intensitymap(t, spatialgrid(4r, 4r, 1024, 1024))) rtol = 1.0e-3
     end
 end

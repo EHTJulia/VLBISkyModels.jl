@@ -152,7 +152,7 @@ end
     img = intensitymap(cimg, go)
     imgr = intensitymap(cimgr, gor)
     @test parent(imgr) ≈ parent(img)
-    @test sum(imgr) ≈ flux(cimgr) rtol = 1.0e-3
+    @test sum(imgr) ≈ fluxdensity(cimgr) rtol = 1.0e-3
 
     uv = range(-1.0, 1.0; length = 7)
     U = vec(uv .* ones(length(uv))')

@@ -487,7 +487,7 @@ end
         mc = VLBISkyModels.components(mt1)
         @test mc[1] === m1
         @test mc[2] === m2
-        @test flux(mt1) ≈ flux(m1) + flux(m2)
+        @test fluxdensity(mt1) ≈ fluxdensity(m1) + fluxdensity(m2)
         @test ComradeBase.intensity_point(mt1, (X = 0.5, Y = -0.5)) ≈
             ComradeBase.intensity_point(m1, (X = 0.5, Y = -0.5)) +
             ComradeBase.intensity_point(m2, (X = 0.5, Y = -0.5))
@@ -635,7 +635,7 @@ end
         ]
         # holds to NUFT interpolation precision (two independent NUFT evaluations)
         @test vshift ≈ vbase .* phase rtol = 1.0e-3
-        @test flux(2.0 * ma) ≈ 2.0 * flux(ma)
+        @test fluxdensity(2.0 * ma) ≈ 2.0 * fluxdensity(ma)
     end
 
     @testset "Convolved Non-analytic" begin
@@ -691,7 +691,7 @@ end
     write(fname, "! Flux (Jy) Radius (mas) Theta (deg)\n0.5 0.1 30.0\n0.2 0.3 -40.0\n")
     m = VLBISkyModels.load_clean_components(fname)
     @test m.base isa DeltaPulse
-    @test m.flux == [0.5, 0.2]
+    @test m.fluxdensity == [0.5, 0.2]
     @test m.x ≈ μas2rad.([100sind(30.0), 300sind(-40.0)])
     @test m.y ≈ μas2rad.([100cosd(30.0), 300cosd(-40.0)])
     beam = modify(Gaussian(), μas2rad(100.0))
@@ -844,10 +844,10 @@ end
 
     @test_throws ArgumentError SingleStokes(m, :X)
 
-    @test flux(msI) ≈ flux(mI)
-    @test flux(msQ) ≈ flux(mQ)
-    @test flux(msU) ≈ flux(mU)
-    @test flux(msV) ≈ flux(mV)
+    @test fluxdensity(msI) ≈ fluxdensity(mI)
+    @test fluxdensity(msQ) ≈ fluxdensity(mQ)
+    @test fluxdensity(msU) ≈ fluxdensity(mU)
+    @test fluxdensity(msV) ≈ fluxdensity(mV)
 
     p = (U = 0.5, V = 0.1)
     @test ComradeBase.visibility_point(mI, p) ≈ ComradeBase.visibility_point(msI, p)

@@ -94,7 +94,7 @@ The ellipticity `τ` is given by τ = 1-b/a.
  - `ξσ`: phase of the `N` order cosine expansion of the ring thickness
  - `s` : amplitudes of the `M` order cosine expansion of the azimuthal brightness
  - `ξs`: phase of the `M` order cosine expansion of the azimuthal brightness
- - `floor`: The flux of the center Gaussian. This is relative to the CosineRing.
+ - `floor`: The flux density of the center Gaussian. This is relative to the CosineRing.
  - `x0`: location of the ring center horizontally
  - `y0`: location of the ring center vertically
 
@@ -137,7 +137,7 @@ The ellipticity `τ` is given by τ = 1-b/a.
  - `ξσ`: phase of the `N` order cosine expansion of the ring thickness
  - `s` : amplitudes of the `M` order cosine expansion of the azimuthal brightness
  - `ξs`: phase of the `M` order cosine expansion of the azimuthal brightness
- - `floor`: The flux of the center Gaussian. This is relative to the CosineRing.
+ - `floor`: The flux density of the center Gaussian. This is relative to the CosineRing.
  - `σG`: The size of the central Gaussian.
  - `x0`: location of the ring center horizontally
  - `y0`: location of the ring center vertically

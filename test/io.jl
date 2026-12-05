@@ -11,7 +11,7 @@ using Pyehtim
     @test load_fits(fname, StokesMap) isa StokesMap
     ime = ehtim.image.load_image(fname)
     @test pyconvert(Tuple, ime.imarr("I").shape) == size(imc)
-    @test flux(imc) ≈ pyconvert(Float64, ime.total_flux())
+    @test fluxdensity(imc) ≈ pyconvert(Float64, ime.total_flux())
     fov = fieldofview(imc)
     @test fov.X ≈ pyconvert(Float64, ime.fovx())
     @test fov.Y ≈ pyconvert(Float64, ime.fovx())

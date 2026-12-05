@@ -79,8 +79,8 @@ end
 An constant template.
 
 ### Details
-Defines an image that just has constant flux. This is very useful for soaking up
-low levels of flux in image reconstructions that can bias the results.
+Defines an image that just has constant flux density. This is very useful for soaking up
+low levels of flux density in image reconstructions that can bias the results.
 
 Since images or normalized to unity, this means the `Constant` template has no
 additional parameters.

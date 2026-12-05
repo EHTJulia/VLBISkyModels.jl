@@ -100,7 +100,7 @@ gs = spatialgrid(μas2rad(100.0), μas2rad(100.0), 32, 32)
 base = intensitymap(modify(Gaussian(), Stretch(μas2rad(10.0))), gs)
 cube = MultiDomainImage(base, BSplinePulse{3}(), PolySpectral(-0.7, 230.0e9))
 gcube = gs ⊗ Fr([86.0e9, 230.0e9, 345.0e9])
-vec(baseimage(flux(intensitymap(cube, gcube))))
+vec(baseimage(fluxdensity(intensitymap(cube, gcube))))
 ```
 
 A movie is an image whose grid has a `Ti` dim, one image per frame. [`frames`](@ref) builds
