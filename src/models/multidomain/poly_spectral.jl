@@ -55,6 +55,7 @@ struct PolySpectral{E, T, F <: Number, P0, L} <: ComradeBase.DomainParams{E}
     link::L
 
     function PolySpectral{E, T, F, P0, L}(index, freq0, p0, link) where {E, T, F, P0, L}
+        checkcoefficients("PolySpectral", index)
         return new{E, T, F, P0, L}(index, freq0, p0, checklink(link))
     end
 end

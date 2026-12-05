@@ -52,6 +52,7 @@ struct PolyTemporal{E, T, F <: Number, P0, L} <: ComradeBase.DomainParams{E}
     link::L
 
     function PolyTemporal{E, T, F, P0, L}(index, t0, p0, link) where {E, T, F, P0, L}
+        checkcoefficients("PolyTemporal", index)
         return new{E, T, F, P0, L}(index, t0, p0, checklink(link))
     end
 end

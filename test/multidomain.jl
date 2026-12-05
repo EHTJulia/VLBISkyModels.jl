@@ -1473,3 +1473,12 @@ InverseFunctions.inverse(::typeof(testlogit)) = testlogistic
         @test all(iszero, dp[:, :, [1, 3]])
     end
 end
+
+@testset "polynomial index must be a Tuple" begin
+    for (P, c) in ((PolySpectral, 230.0e9), (PolyTemporal, 1.0))
+        @test_throws "is a Tuple of coefficients" P{Float64}(fill(0.5, 3, 3), c)
+        @test_throws "needs at least one coefficient" P((), c)
+        @test P{Float64}((fill(0.5, 3, 3),), c).index isa Tuple{Matrix{Float64}}
+        @test P(0.5, c).index === (0.5,)
+    end
+end

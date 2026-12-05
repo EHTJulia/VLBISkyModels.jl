@@ -27,6 +27,17 @@ function checklink(link)
     return link
 end
 
+checkcoefficients(name, ::Tuple) = nothing
+checkcoefficients(name, ::Tuple{}) = throw(ArgumentError("a $name needs at least one coefficient"))
+function checkcoefficients(name, index)
+    throw(
+        ArgumentError(
+            "the index of a $name is a Tuple of coefficients, got a $(nameof(typeof(index))); " *
+                "wrap a single per-pixel coefficient as `(index,)`"
+        )
+    )
+end
+
 # The link field of the polynomial. Scalar coefficients: materialized once per frequency or
 # time. Array coefficients: left lazy to fuse with `apply_param`, since the field is as
 # large as the result.
