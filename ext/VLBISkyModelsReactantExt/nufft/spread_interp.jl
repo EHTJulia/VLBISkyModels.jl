@@ -395,19 +395,19 @@ function _interp_plane(prep::NUFFTSetPts{T, 2}, fw::AbstractArray, plane::Abstra
     start2 = reshape(mod.(prep.base[2], N2) .+ 1, pshape..., 1)
     start = cat(start1, start2, ones(Int, pshape..., 1), plane; dims = length(pshape) + 1)
     frac = map(f -> reshape(f, pshape), prep.frac)
-    ri = reshape(_interp_blocks(prep.plan, fw, start, frac, batched), prep.M, 2)
+    ri = reshape(interp_partitions(prep.plan, fw, start, frac, batched), prep.M, 2)
     return complex.(ri[:, 1], ri[:, 2])
 end
 
 # The wide kernel over a stack of grids `fw :: (N1, N2, planedims...)`. Points are laid out
 # as `size(start)[1:end-1]`, and `start[J, :]` holds point `J`'s 1-based window corner, a 1,
 # and its index along each plane dim. Point dim `i + 1` is a gather batching dim: plane dim
-# `batched[i]` is split into `size(start, i + 1)` equal blocks, points in slice `b` read only
-# block `b`, and their index along that plane dim counts within the block. A stack sharded
+# `batched[i]` is split into `size(start, i + 1)` equal partitions, points in slice `b` read only
+# partition `b`, and their index along that plane dim counts within the partition. A stack sharded
 # along its plane dims is thus read where it lives when the points are grouped the same way.
 # Real and imaginary parts sit in their own dim, so each point reads a `(w, w, 2)` slice.
 # Returns the real and imaginary parts, `(size(start)[1:end-1]..., 2)`.
-function _interp_blocks(plan::NUFFTPlan{T, 2}, fw::AbstractArray, start::AbstractArray, frac::NTuple{2, AbstractArray}, batched::Tuple) where {T}
+function interp_partitions(plan::NUFFTPlan{T, 2}, fw::AbstractArray, start::AbstractArray, frac::NTuple{2, AbstractArray}, batched::Tuple) where {T}
     w = plan.nspread
     N1, N2 = plan.ngrid
     K = ndims(fw) - 2
@@ -423,31 +423,31 @@ function _interp_blocks(plan::NUFFTPlan{T, 2}, fw::AbstractArray, start::Abstrac
 
     shape = collect(Int64, size(padded)[1:3])
     within = Int64[]
-    blockdims = zeros(Int64, length(batched))
+    partitiondims = zeros(Int64, length(batched))
     for k in 1:K
         n = size(fw, 2 + k)
         i = findfirst(==(k), batched)
-        nblk = i === nothing ? 1 : pshape[i + 1]
-        n % nblk == 0 || throw(DimensionMismatch("plane dim $k of length $n does not split into $nblk equal blocks"))
-        push!(shape, n ÷ nblk)
+        npart = i === nothing ? 1 : pshape[i + 1]
+        n % npart == 0 || throw(DimensionMismatch("plane dim $k of length $n does not split into $npart equal partitions"))
+        push!(shape, n ÷ npart)
         push!(within, length(shape))
         if i !== nothing
-            push!(shape, nblk)
-            blockdims[i] = length(shape)
+            push!(shape, npart)
+            partitiondims[i] = length(shape)
         end
     end
     stack = isempty(batched) ? padded : Reactant.Ops.reshape(padded, shape...)
-    # The pairs (block dim, point dim) are matched by position; StableHLO wants them listed
-    # in block-dim order, which differs from the point dims' order when the visibility
+    # The pairs (partition dim, point dim) are matched by position; StableHLO wants them listed
+    # in partition-dim order, which differs from the point dims' order when the visibility
     # domain lists its plane dims in a different order from the image.
-    order = sortperm(blockdims)
+    order = sortperm(partitiondims)
 
     vals = Reactant.Ops.@opcall gather(
         stack,
         Reactant.promote_to(Reactant.TracedRArray{Int, nb + 1}, start);
         offset_dims = collect(Int64, (nb + 1):(nb + 3)),
         collapsed_slice_dims = within,
-        operand_batching_dims = blockdims[order],
+        operand_batching_dims = partitiondims[order],
         start_indices_batching_dims = collect(Int64, 2:nb)[order],
         start_index_map = Int64[1, 2, 3, within...],
         index_vector_dim = Int64(nb + 1),

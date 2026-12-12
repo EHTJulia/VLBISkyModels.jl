@@ -121,32 +121,32 @@ function VLBISkyModels._nuft(
     return copyto!(out, execute_type2(s.points, fk, s.plane, s.batched))
 end
 
-# A plane stack split across devices. Points are laid out as `(local points, blocks...)`,
-# block dim `i` splitting plane dim `batched[i]`; `blockshape` and `unperm` map this layout
+# A plane stack split across devices. Points are laid out as `(local points, partitions...)`,
+# partition dim `i` splitting plane dim `batched[i]`; `partitionshape` and `unperm` map this layout
 # back to `visshape`.
-struct BlockedPlaneStack{P, S, F, B, Z, Q, V}
+struct PartitionedPlaneStack{P, S, F, B, Z, Q, V}
     plan::P
     start::S
     frac::F
     batched::B
-    blockshape::Z
+    partitionshape::Z
     unperm::Q
     visshape::V
 end
 
 function VLBISkyModels._nuft(
-        p::VLBISkyModels.NUFTPlan{<:VLBISkyModels.ReactantNUFFTAlg, <:BlockedPlaneStack},
+        p::VLBISkyModels.NUFTPlan{<:VLBISkyModels.ReactantNUFFTAlg, <:PartitionedPlaneStack},
         img::Reactant.AnyTracedRArray
     )
     s = VLBISkyModels.getplan(p)
-    ri = _interp_blocks(s.plan, _type2_grid(s.plan, complex.(img)), s.start, s.frac, s.batched)
-    r = permutedims(reshape(ri, s.blockshape..., 2), (s.unperm..., length(s.unperm) + 1))
+    ri = interp_partitions(s.plan, _type2_grid(s.plan, complex.(img)), s.start, s.frac, s.batched)
+    r = permutedims(reshape(ri, s.partitionshape..., 2), (s.unperm..., length(s.unperm) + 1))
     r = reshape(r, s.visshape..., 2)
     c = map(_ -> Colon(), s.visshape)
     return complex.(r[c..., 1], r[c..., 2])
 end
 
-# The plans are built on the host for the blocked visibility domain and placed by the layout.
+# The plans are built on the host for the partitioned visibility domain and placed by the layout.
 function ComradeBase._placederived(d::VLBISkyModels.FourierDualDomain, hostvis, layout::ComradeBase.ShardLayout)
     img = ComradeBase.imgdomain(d)
     vis = ComradeBase.visdomain(d)
@@ -164,27 +164,27 @@ function _shardplans(
     )
     pdims = DD.otherdims(imgdomain, (X, Y))
     names = map(DD.name, pdims)
-    nblocks = map(n -> _nshards(layout, n), names)
-    if all(==(1), nblocks)
+    npartitions = map(n -> _nshards(layout, n), names)
+    if all(==(1), npartitions)
         rep = Reactant.Sharding.Replicated(layout.mesh)
         p = _replicate(fwd, rep)
         return p, VLBISkyModels.@set p.phases = _replicate(rev.phases, rep)
     end
     for k in eachindex(pdims)
-        length(pdims[k]) % nblocks[k] == 0 || throw(
-            ArgumentError("the image's `$(names[k])` dim has $(length(pdims[k])) planes, which do not split evenly over its $(nblocks[k]) shards")
+        length(pdims[k]) % npartitions[k] == 0 || throw(
+            ArgumentError("the image's `$(names[k])` dim has $(length(pdims[k])) planes, which do not split evenly over its $(npartitions[k]) shards")
         )
     end
     vislayout = ComradeBase.executor(vis).layout
     vnames = map(DD.name, dims(vis))
     vsz = size(vis)
-    recordplanes = reverse(filter(k -> nblocks[k] > 1 && !(names[k] in vnames), collect(eachindex(names))))
+    recordplanes = reverse(filter(k -> npartitions[k] > 1 && !(names[k] in vnames), collect(eachindex(names))))
     isempty(recordplanes) && haskey(vislayout.axes, :Rec) && throw(
         ArgumentError("the layout splits both `Rec` and the image's planes; split only the planes, and the points follow them")
     )
-    shape = [first(vsz) ÷ prod(k -> nblocks[k], recordplanes; init = 1); map(k -> nblocks[k], recordplanes)]
+    shape = [first(vsz) ÷ prod(k -> npartitions[k], recordplanes; init = 1); map(k -> npartitions[k], recordplanes)]
     locals = [1]
-    blocks = collect(2:length(shape))
+    partitions = collect(2:length(shape))
     batched = copy(recordplanes)
     for (n, len) in zip(Base.tail(vnames), Base.tail(vsz))
         k = findfirst(==(n), names)
@@ -194,27 +194,27 @@ function _shardplans(
             )
             push!(shape, len)
             push!(locals, length(shape))
-        elseif nblocks[k] == 1
+        elseif npartitions[k] == 1
             push!(shape, len)
             push!(locals, length(shape))
         else
-            len % nblocks[k] == 0 || throw(
-                ArgumentError("the visibility domain's `$n` dim has $len values, which do not split evenly over its $(nblocks[k]) shards")
+            len % npartitions[k] == 0 || throw(
+                ArgumentError("the visibility domain's `$n` dim has $len values, which do not split evenly over its $(npartitions[k]) shards")
             )
-            push!(shape, len ÷ nblocks[k], nblocks[k])
+            push!(shape, len ÷ npartitions[k], npartitions[k])
             push!(locals, length(shape) - 1)
-            push!(blocks, length(shape))
+            push!(partitions, length(shape))
             push!(batched, k)
         end
     end
     byplane = sortperm(batched)
-    perm = (locals..., blocks[byplane]...)
+    perm = (locals..., partitions[byplane]...)
     batched = Tuple(batched[byplane])
     nb = length(batched)
 
     pts = VLBISkyModels.getplan(fwd).points
     plane = _planeindex(VLBISkyModels.getindices(fwd), pts.M, length(pdims))
-    perblock = map((d, n) -> length(d) ÷ n, pdims, nblocks)
+    perpartition = map((d, n) -> length(d) ÷ n, pdims, npartitions)
     permuted = permutedims(reshape(collect(1:pts.M), shape...), perm)
     point = reshape(permuted, :, size(permuted)[(end - nb + 1):end]...)
     base = pts.base
@@ -229,14 +229,14 @@ function _shardplans(
         start[J, 3] = 1
         for k in eachindex(pdims)
             i = findfirst(==(k), batched)
-            start[J, 3 + k] = i === nothing ? plane[j, k] : _withinblock(plane[j, k], perblock[k], J[i + 1], names[k])
+            start[J, 3 + k] = i === nothing ? plane[j, k] : withinpartition(plane[j, k], perpartition[k], J[i + 1], names[k])
         end
         foreach((f, fs) -> f[J] = fs[j], frac, fracs)
     end
 
     mesh = layout.mesh
     split = Reactant.Sharding.DimsSharding(mesh, Tuple(2:(nb + 1)), map(k -> layout.axes[names[k]], batched))
-    stack = BlockedPlaneStack(
+    stack = PartitionedPlaneStack(
         pts.plan, Reactant.to_rarray(start; sharding = split), map(f -> Reactant.to_rarray(f; sharding = split), frac),
         batched, size(permuted), Tuple(invperm(collect(perm))), vsz
     )
@@ -247,10 +247,10 @@ function _shardplans(
     return placephases(fwd), placephases(rev)
 end
 
-# The index of plane `q` within its block of `per` planes, which must be block `b`.
-function _withinblock(q, per, b, name)
+# The index of plane `q` within its partition of `per` planes, which must be partition `b`.
+function withinpartition(q, per, b, name)
     cld(q, per) == b || throw(
-        ArgumentError("the visibility domain's `$name` dim and the image's `$name` planes split differently over devices: points on the devices of image block $b use planes of block $(cld(q, per))")
+        ArgumentError("the visibility domain's `$name` dim and the image's `$name` planes split differently over devices: points on the devices of image partition $b use planes of partition $(cld(q, per))")
     )
     return mod1(q, per)
 end

@@ -246,7 +246,7 @@ end
         if ndev < 4
             @warn "Sharded NUFFT tests skipped: start Julia with XLA_FLAGS=--xla_force_host_platform_device_count=4"
         else
-            blocks(a, d) = sort!(unique(map(s -> s[d], a.sharding.device_to_array_slices)); by = first)
+            partitions(a, d) = sort!(unique(map(s -> s[d], a.sharding.device_to_array_slices)); by = first)
             collectives(f, args...) = [
                 m.captures[1] for m in eachmatch(
                     r"= (\([^)]*\)|[^ ]+) (?:all-gather|all-reduce|all-to-all|collective-permute|reduce-scatter)\(",
@@ -324,7 +324,7 @@ end
                     dh = Enzyme.gradient(set_runtime_activity(Enzyme.Reverse), Const(x -> sum(abs2, vf(x, gfh))), a)[1]
                     @test Array(dr) ≈ dh
                     for d in sdims
-                        @test length(blocks(dr, d)) == 2
+                        @test length(partitions(dr, d)) == 2
                     end
                     @test isempty(heavy(grad!, dar, ar, sgf, w))
                     onlyscalar && @test isempty(collectives(grad!, dar, ar, sgf, w))
@@ -349,8 +349,8 @@ end
                 v = @jit vfb(ar, sg)
                 @test onpoints(v, sg, dpf) ≈ vfb(a, FourierDualDomain(g, dpf, DFTAlg()))
                 Mb = size(visdomain(sg))[1] ÷ 2
-                @test blocks(parent(v), 1) == [1:Mb, (Mb + 1):(2Mb)]
-                @test blocks(parent(v), 2) == [1:1, 2:2]
+                @test partitions(parent(v), 1) == [1:Mb, (Mb + 1):(2Mb)]
+                @test partitions(parent(v), 2) == [1:1, 2:2]
                 @test isempty(heavy(vfb, ar, sg; grid = sg))
                 @test collectives(vfb, ar, sg) == []
             end
