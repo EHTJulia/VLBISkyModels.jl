@@ -195,6 +195,22 @@ end
         end
     end
 
+    @testset "one partition with a plain sharding" begin
+        g = spatialgrid(10.0, 10.0, 16, 16)
+        frs = [1.0, 2.0] .* 1.0e11
+        n = 30
+        d = StructuredDomain((Rec(n), Fr(frs)); U = randn(n, 2) ./ 10, V = randn(n, 2) ./ 10)
+        ft(gf, img) = VLBISkyModels.applyft(VLBISkyModels.forward_plan(gf), img)
+        for gi in (g, g ⊗ Fr(frs))
+            img = IntensityMap(rand(size(gi)...), gi)
+            sg = todevice(FourierDualDomain(gi, d, VLBISkyModels.ReactantNUFFTAlg(Float64; reltol = 1.0e-10)), Reactant.Sharding.NoSharding())
+            @test size(visdomain(sg)) == (n, 2, 1, 1)
+            vr = @jit ft(sg, IntensityMap(Reactant.to_rarray(parent(img)), gi))
+            @test size(vr) == (n, 2, 1, 1)
+            @test baseimage(tohost(IntensityMap(Array(vr), visdomain(sg)), d)) ≈ ft(FourierDualDomain(gi, d, DFTAlg()), img)
+        end
+    end
+
     @testset "visibility plane dims in either order" begin
         g = spatialgrid(10.0, 10.0, 16, 16)
         frs = [1.0, 2.0] .* 1.0e11

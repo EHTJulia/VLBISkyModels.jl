@@ -142,21 +142,22 @@ function VLBISkyModels._nuft(
     return complex.(r[c..., 1], r[c..., 2])
 end
 
-# The plans are built on the host for the partitioned visibility domain and placed by the layout.
-function ComradeBase._placederived(d::VLBISkyModels.FourierDualDomain, hostvis, layout::ComradeBase.ShardLayout)
+# The plans are built on the host for the partitioned visibility domain and placed like it.
+function ComradeBase._placederived(d::VLBISkyModels.FourierDualDomain, hostvis, p)
     img = ComradeBase.imgdomain(d)
-    fwd, rev = _shardplans(VLBISkyModels.create_plans(VLBISkyModels.algorithm(d), img, hostvis)..., img, hostvis, layout)
+    fwd, rev = _shardplans(VLBISkyModels.create_plans(VLBISkyModels.algorithm(d), img, hostvis)..., img, hostvis, p)
     d = VLBISkyModels.@set d.plan_forward = fwd
     return VLBISkyModels.@set d.plan_reverse = rev
 end
 
-_shardplans(fwd, rev, _, _, layout) = map(p -> _replicate(p, Reactant.Sharding.Replicated(layout.mesh)), (fwd, rev))
+_shardplans(fwd, rev, _, _, placement) = map(p -> _replicate(p, ComradeBase.replicated(placement)), (fwd, rev))
 
-# An image plane dim that `layout` splits along `Ti` (`Fr`) pairs with the points' `PT` (`PF`)
-# dim, and each point indexes it within its partition. `vis` is the partitioned visibility
-# domain on the host. The reverse plan shares the forward plan's points; only the phases differ.
+# An image plane dim `Ti` (`Fr`) split over several partitions of the points' `PT` (`PF`) dim
+# pairs with it, and each point indexes it within its partition. `vis` is the partitioned
+# visibility domain on the host and `placement` its placement. The reverse plan shares the
+# forward plan's points; only the phases differ.
 function _shardplans(
-        fwd::VLBISkyModels.NUFTPlan{<:VLBISkyModels.ReactantNUFFTAlg, <:PlaneStack}, rev, imgdomain, vis, layout
+        fwd::VLBISkyModels.NUFTPlan{<:VLBISkyModels.ReactantNUFFTAlg, <:PlaneStack}, rev, imgdomain, vis, placement
     )
     pts = VLBISkyModels.getplan(fwd).points
     pdims = DD.otherdims(imgdomain, (X, Y))
@@ -164,8 +165,8 @@ function _shardplans(
     K = length(pdims)
     plane = reshape(_planeindex(VLBISkyModels.getindices(fwd), pts.M, K), :, size(vis)[(end - 1):end]..., K)
     valid = reshape(VLBISkyModels._fullcoord(ComradeBase.shapedcoords(vis).valid, size(vis)), size(plane)[1:3])
-    batched = map((:Ti, :Fr)) do key
-        ComradeBase.npartitions(layout, key) > 1 || return 0
+    batched = map((:Ti, :Fr), (:PT, :PF)) do key, P
+        ComradeBase.npartitions(placement, P) > 1 || return 0
         return something(findfirst(==(key), names), 0)
     end
     for (k, d) in zip(batched, (2, 3))
@@ -179,14 +180,13 @@ function _shardplans(
         planes .= mod1.(planes, per)
     end
 
-    spec = map(k -> ComradeBase.meshaxes(layout, k), (:Ti, :Fr))
-    split = Reactant.Sharding.DimsSharding(layout.mesh, (2, 3), spec)
+    split = ComradeBase.arraysharding((:Rec, :PT, :PF), placement)
     stack = PartitionedPlaneStack(
         pts.plan, Reactant.to_rarray(windowstarts(pts, plane); sharding = split),
         map(f -> Reactant.to_rarray(reshape(f, size(plane)[1:3]); sharding = split), pts.frac), batched
     )
     p = VLBISkyModels.@set fwd.plan = stack
-    vsplit = Reactant.Sharding.DimsSharding(layout.mesh, (ndims(vis) - 1, ndims(vis)), spec)
+    vsplit = ComradeBase.arraysharding(keys(vis), placement)
     placephases(q) = VLBISkyModels.@set p.phases = Reactant.to_rarray(reshape(q.phases, size(vis)); sharding = vsplit)
     return placephases(fwd), placephases(rev)
 end

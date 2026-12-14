@@ -182,7 +182,8 @@ on the host for the placed domains, and places each plan array by the layout. Wh
 layout splits image planes such as `Ti`, each device gets the points of its own planes,
 padded to a common length, and the visibility map is on that partitioned `visdomain`. Move data
 and weights to it with `todevice(map, visdomain(sd))`. Sharded image dims must split evenly.
-With `ReactantNUFFTAlg`, no visibilities move between devices.
+With `ReactantNUFFTAlg`, no visibilities move between devices. `todevice(d, sharding)` with a
+Reactant sharding, such as `NoSharding()`, does the same with one partition.
 """
 function FourierDualDomain(
         imgdomain::AbstractSingleDomain, visdomain::AbstractSingleDomain,
