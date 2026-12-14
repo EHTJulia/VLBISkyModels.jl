@@ -29,6 +29,16 @@ function test_analytic(m, mr, gf, gfr)
     end
 end
 
+struct FirstAlone <: ComradeBase.AbstractPartitionScheme end
+ComradeBase.cutranges(::FirstAlone, v, n) = [p == 1 ? (1:1) : (2:length(v)) for p in 1:n]
+struct CutAt <: ComradeBase.AbstractPartitionScheme
+    edge::Float64
+end
+function ComradeBase.cutranges(s::CutAt, t, n)
+    c = searchsortedlast(t, s.edge)
+    return [1:c, (c + 1):length(t)]
+end
+
 @testset "Reactant" begin
     @testset "VisibilityMap Parity" begin
         gim = spatialgrid(10.0, 10.0, 128, 128)
@@ -270,8 +280,8 @@ end
                 big = Regex("\\b($(pl.nspread),$(pl.nspread)|$(pl.ngrid[1]),$(pl.ngrid[2]))\\b")
                 return filter(s -> occursin(big, s), collectives(f, args...))
             end
-            # Values at the points of `d`, in its order.
-            onpoints(v, sg, d) = selectdim(Array(v), 1, indexin(DD.lookup(dims(d), Rec), DD.lookup(dims(visdomain(sg)), Rec)))
+            # A visibility array placed like `visdomain(sg)`, on the host domain `d`.
+            onhost(v, sg, d) = baseimage(ComradeBase.tohost(IntensityMap(Array(v), visdomain(sg)), d))
             # 1 at the points of `d`, 0 at padding.
             weights(sg, d) = baseimage(todevice(IntensityMap(ones(size(d)), d), visdomain(sg)))
             mesh = Reactant.Sharding.Mesh(reshape(Reactant.devices()[1:4], 2, 2), (:t, :f))
@@ -284,8 +294,10 @@ end
             # sigma = 2 keeps the kernel width (11) and grid (32) apart from the 16-pixel image for `heavy`.
             alg = VLBISkyModels.ReactantNUFFTAlg(Float64; reltol = 1.0e-10, sigma = 2)
             n = 200
-            pointdomain(t, f) = StructuredDomain((; U = randn(length(t)) ./ 10, V = randn(length(t)) ./ 10, Ti = t, Fr = f))
-            dom = pointdomain(sort(4 .* rand(n)), rand(frs, n))
+            channeldomain(chs, t) = StructuredDomain(
+                (Rec(length(t)), Fr(chs)); U = randn(length(t), length(chs)) ./ 10, V = randn(length(t), length(chs)) ./ 10, Ti = t
+            )
+            dom = channeldomain(frs, sort(4 .* rand(n)))
             gfh = FourierDualDomain(g, dom, DFTAlg())
             gfd = FourierDualDomain(g, dom, alg)
             @test isempty(devicearrays(gfd))
@@ -316,9 +328,9 @@ end
                         return da
                     end
                     ar = onmesh(a, ga, lay)
-                    @test onpoints(@jit(vf(ar, sgf)), sgf, dom) ≈ vf(a, gfh)
+                    @test onhost(@jit(vf(ar, sgf)), sgf, dom) ≈ vf(a, gfh)
                     @test isempty(heavy(vf, ar, sgf))
-                    @test collectives(loss, ar, sgf, w) == ["f64[]"] broken = !onlyscalar
+                    @test collectives(loss, ar, sgf, w) == ["f64[]", "f64[]"] broken = !onlyscalar
                     dar = onmesh(zero(a), ga, lay)
                     dr = @jit grad!(dar, ar, sgf, w)
                     dh = Enzyme.gradient(set_runtime_activity(Enzyme.Reverse), Const(x -> sum(abs2, vf(x, gfh))), a)[1]
@@ -335,28 +347,45 @@ end
                 a = rand(16, 16, 4, 2, 4)
                 vf(a, gd) = parent(baseimage(visibilitymap(ContinuousImage(IntensityMap(FieldDimArray{StokesParams}(a), g), pulse), gd)))
                 ar = Reactant.to_rarray(a; sharding = Reactant.Sharding.DimsSharding(mesh, (3, 4), (:t, :f)))
-                @test onpoints(@jit(vf(ar, sgf)), sgf, dom) ≈ vf(a, gfh)
+                v = Array(@jit vf(ar, sgf))
+                vh = vf(a, gfh)
+                @test all(s -> onhost(selectdim(v, ndims(v), s), sgf, dom) ≈ selectdim(vh, ndims(vh), s), axes(vh, ndims(vh)))
                 @test isempty(heavy(vf, ar, sgf))
             end
 
             vfb(a, g) = baseimage(visibilitymap(ContinuousImage(IntensityMap(a, imgdomain(g)), pulse), g))
-            @testset "(Rec, Fr) domain split along Fr" begin
-                np = 60
-                dpf = StructuredDomain((Rec(np), Fr(frs)); U = randn(np, 2) ./ 10, V = randn(np, 2) ./ 10, Ti = 4 .* rand(np))
-                sg = todevice(FourierDualDomain(g, dpf, alg), layout)
-                a = rand(16, 16, 4, 2)
-                ar = baseimage(todevice(IntensityMap(a, g), layout))
-                v = @jit vfb(ar, sg)
-                @test onpoints(v, sg, dpf) ≈ vfb(a, FourierDualDomain(g, dpf, DFTAlg()))
-                Mb = size(visdomain(sg))[1] ÷ 2
-                @test partitions(parent(v), 1) == [1:Mb, (Mb + 1):(2Mb)]
-                @test partitions(parent(v), 2) == [1:1, 2:2]
-                @test isempty(heavy(vfb, ar, sg; grid = sg))
-                @test collectives(vfb, ar, sg) == []
+            @testset "visibilities split along PT and PF" begin
+                ar = baseimage(todevice(IntensityMap(rand(16, 16, 4, 2), g), layout))
+                v = @jit vfb(ar, sgf)
+                @test partitions(parent(v), 3) == [1:1, 2:2]
+                @test partitions(parent(v), 4) == [1:1, 2:2]
+                @test isempty(heavy(vfb, ar, sgf))
+                @test collectives(vfb, ar, sgf) == []
+            end
+
+            pointdomain(t) = StructuredDomain((; U = randn(length(t)) ./ 10, V = randn(length(t)) ./ 10, Ti = t, Fr = rand(frs, length(t))))
+            gb = gs ⊗ ti ⊗ frames(Fr, [220.0e9, 340.0e9], [240.0e9, 350.0e9])
+            layouts = (
+                ("Ti only", g, dom, ShardLayout(mesh; Ti = :t), true),
+                ("Fr only", g, dom, ShardLayout(mesh; Fr = :f), true),
+                ("Ti over the whole mesh, one point per record", g, pointdomain(sort(4 .* rand(n))), ShardLayout(mesh; Ti = (:t, :f)), true),
+                ("image without Fr planes", gpf, dom, layout, true),
+                ("one partition along PT and PF", g, dom, ShardLayout(mesh; X = :t), false),
+                ("bands coarser than channels", gb, channeldomain([225.0e9, 235.0e9, 342.0e9, 348.0e9], sort(4 .* rand(40))), layout, true),
+                ("uneven band occupancy", gb, channeldomain([225.0e9, 342.0e9, 345.0e9, 348.0e9], sort(4 .* rand(40))), layout, true),
+            )
+            for (lbl, gr, d, lay, inplace) in layouts
+                @testset "$lbl" begin
+                    sg = todevice(FourierDualDomain(gr, d, alg), lay)
+                    a = rand(size(gr)...)
+                    ar = baseimage(todevice(IntensityMap(a, gr), imgdomain(sg)))
+                    @test onhost(@jit(vfb(ar, sg)), sg, d) ≈ vfb(a, FourierDualDomain(gr, d, DFTAlg()))
+                    inplace && @test isempty(heavy(vfb, ar, sg; grid = sg))
+                end
             end
 
             @testset "uneven frame occupancy" begin
-                du = pointdomain([rand() < 0.8 ? 0.5 * rand() : 4 * rand() for _ in 1:n], rand(frs, n))
+                du = channeldomain(frs, sort([rand() < 0.8 ? 0.5 * rand() : 4 * rand() for _ in 1:n]))
                 sg = todevice(FourierDualDomain(g, du, alg), layout)
                 wu = weights(sg, du)
                 loss(a, g, w) = sum(abs2, vfb(a, g) .* w)
@@ -367,26 +396,22 @@ end
                 a = rand(16, 16, 4, 2)
                 ar = baseimage(todevice(IntensityMap(a, g), layout))
                 gh = FourierDualDomain(g, du, DFTAlg())
-                @test onpoints(@jit(vfb(ar, sg)), sg, du) ≈ vfb(a, gh)
+                @test onhost(@jit(vfb(ar, sg)), sg, du) ≈ vfb(a, gh)
                 dh = Enzyme.gradient(set_runtime_activity(Enzyme.Reverse), Const(x -> sum(abs2, vfb(x, gh))), a)[1]
                 @test Array(@jit grad!(baseimage(todevice(IntensityMap(zero(a), g), layout)), ar, sg, wu)) ≈ dh
             end
 
-            gb = gs ⊗ ti ⊗ frames(Fr, [220.0e9, 340.0e9], [240.0e9, 350.0e9])
-            channeldomain(chs) = StructuredDomain(
-                (Rec(40), Fr(chs)); U = randn(40, 4) ./ 10, V = randn(40, 4) ./ 10, Ti = 4 .* rand(40)
-            )
-            @testset "bands coarser than channels" begin
-                db = channeldomain([225.0e9, 235.0e9, 342.0e9, 348.0e9])
-                sb = todevice(FourierDualDomain(gb, db, alg), layout)
-                a = rand(16, 16, 4, 2)
-                ar = baseimage(todevice(IntensityMap(a, gb), layout))
-                @test onpoints(@jit(vfb(ar, sb)), sb, db) ≈ vfb(a, FourierDualDomain(gb, db, DFTAlg()))
-                @test isempty(heavy(vfb, ar, sb; grid = sb))
+            @testset "custom scheme at the plane boundary" begin
+                # The second partition is shorter, so it holds padding at the scheme's default value.
+                d = pointdomain(sort([1.9 .* rand(150); 2.0 .+ 2 .* rand(50)]))
+                sg = todevice(FourierDualDomain(gpf, d, alg), ShardLayout(mesh; Ti = :t); partition = (; Ti = CutAt(2.0)))
+                a = rand(16, 16, 4)
+                ar = baseimage(todevice(IntensityMap(a, gpf), imgdomain(sg)))
+                @test onhost(@jit(vfb(ar, sg)), sg, d) ≈ vfb(a, FourierDualDomain(gpf, d, DFTAlg()))
             end
 
-            @test_throws "split differently over devices" todevice(
-                FourierDualDomain(gb, channeldomain([225.0e9, 342.0e9, 345.0e9, 348.0e9]), alg), layout
+            @test_throws "cuts the visibility domain's `Ti` differently from the image's `Ti` planes" todevice(
+                gfd, layout; partition = (; Ti = FirstAlone())
             )
             @test_throws "do not split evenly" todevice(
                 FourierDualDomain(
@@ -394,13 +419,6 @@ end
                     StructuredDomain((; U = randn(n) ./ 10, V = randn(n) ./ 10, Ti = sort(3 .* rand(n)))), alg
                 ),
                 ShardLayout(mesh; Ti = :t)
-            )
-            dc = channeldomain([225.0e9, 235.0e9, 342.0e9, 348.0e9])
-            @test_throws "splits both `Rec` and the image's planes" todevice(
-                FourierDualDomain(gb, dc, alg), ShardLayout(mesh; Fr = :f, Rec = :t)
-            )
-            @test_throws "which the image has no planes along" todevice(
-                FourierDualDomain(gs ⊗ ti, dc, alg), ShardLayout(mesh; Ti = :t, Fr = :f)
             )
         end
     end

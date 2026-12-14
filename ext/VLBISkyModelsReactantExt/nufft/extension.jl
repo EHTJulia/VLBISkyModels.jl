@@ -121,17 +121,14 @@ function VLBISkyModels._nuft(
     return copyto!(out, execute_type2(s.points, fk, s.plane, s.batched))
 end
 
-# A plane stack split across devices. Points are laid out as `(local points, partitions...)`,
-# partition dim `i` splitting plane dim `batched[i]`; `partitionshape` and `unperm` map this layout
-# back to `visshape`.
-struct PartitionedPlaneStack{P, S, F, B, Z, Q, V}
+# A plane stack split across devices. Points are laid out as `(local, PT, PF)`, the
+# column-major order of the partitioned visibility domain with its host dims merged; see
+# `interp_partitions` for `batched`.
+struct PartitionedPlaneStack{P, S, F, B}
     plan::P
     start::S
     frac::F
     batched::B
-    partitionshape::Z
-    unperm::Q
-    visshape::V
 end
 
 function VLBISkyModels._nuft(
@@ -140,127 +137,58 @@ function VLBISkyModels._nuft(
     )
     s = VLBISkyModels.getplan(p)
     ri = interp_partitions(s.plan, _type2_grid(s.plan, complex.(img)), s.start, s.frac, s.batched)
-    r = permutedims(reshape(ri, s.partitionshape..., 2), (s.unperm..., length(s.unperm) + 1))
-    r = reshape(r, s.visshape..., 2)
-    c = map(_ -> Colon(), s.visshape)
+    r = reshape(ri, p.visshape..., 2)
+    c = map(_ -> Colon(), p.visshape)
     return complex.(r[c..., 1], r[c..., 2])
 end
 
 # The plans are built on the host for the partitioned visibility domain and placed by the layout.
 function ComradeBase._placederived(d::VLBISkyModels.FourierDualDomain, hostvis, layout::ComradeBase.ShardLayout)
     img = ComradeBase.imgdomain(d)
-    vis = ComradeBase.visdomain(d)
-    fwd, rev = _shardplans(VLBISkyModels.create_plans(VLBISkyModels.algorithm(d), img, hostvis)..., img, vis, layout)
+    fwd, rev = _shardplans(VLBISkyModels.create_plans(VLBISkyModels.algorithm(d), img, hostvis)..., img, hostvis, layout)
     d = VLBISkyModels.@set d.plan_forward = fwd
     return VLBISkyModels.@set d.plan_reverse = rev
 end
 
 _shardplans(fwd, rev, _, _, layout) = map(p -> _replicate(p, Reactant.Sharding.Replicated(layout.mesh)), (fwd, rev))
 
-# The reverse plan of a plane stack reads the same points as the forward plan, which the two
-# placed plans share; only the phases differ.
+# An image plane dim that `layout` splits along `Ti` (`Fr`) pairs with the points' `PT` (`PF`)
+# dim, and each point indexes it within its partition. `vis` is the partitioned visibility
+# domain on the host. The reverse plan shares the forward plan's points; only the phases differ.
 function _shardplans(
         fwd::VLBISkyModels.NUFTPlan{<:VLBISkyModels.ReactantNUFFTAlg, <:PlaneStack}, rev, imgdomain, vis, layout
     )
+    pts = VLBISkyModels.getplan(fwd).points
     pdims = DD.otherdims(imgdomain, (X, Y))
     names = map(DD.name, pdims)
-    npartitions = map(n -> _nshards(layout, n), names)
-    if all(==(1), npartitions)
-        rep = Reactant.Sharding.Replicated(layout.mesh)
-        p = _replicate(fwd, rep)
-        return p, VLBISkyModels.@set p.phases = _replicate(rev.phases, rep)
+    K = length(pdims)
+    plane = reshape(_planeindex(VLBISkyModels.getindices(fwd), pts.M, K), :, size(vis)[(end - 1):end]..., K)
+    valid = reshape(VLBISkyModels._fullcoord(ComradeBase.shapedcoords(vis).valid, size(vis)), size(plane)[1:3])
+    batched = map((:Ti, :Fr)) do key
+        ComradeBase.npartitions(layout, key) > 1 || return 0
+        return something(findfirst(==(key), names), 0)
     end
-    for k in eachindex(pdims)
-        length(pdims[k]) % npartitions[k] == 0 || throw(
-            ArgumentError("the image's `$(names[k])` dim has $(length(pdims[k])) planes, which do not split evenly over its $(npartitions[k]) shards")
+    for (k, d) in zip(batched, (2, 3))
+        iszero(k) && continue
+        planes = selectdim(plane, 4, k)
+        per = length(pdims[k]) ÷ size(planes, d)
+        partition = reshape(axes(planes, d), ntuple(i -> i == d ? Colon() : 1, 3))
+        all(.!valid .| (cld.(planes, per) .== partition)) || throw(
+            ArgumentError("the partition scheme cuts the visibility domain's `$(names[k])` differently from the image's `$(names[k])` planes")
         )
-    end
-    vislayout = ComradeBase.executor(vis).layout
-    vnames = map(DD.name, dims(vis))
-    vsz = size(vis)
-    recordplanes = reverse(filter(k -> npartitions[k] > 1 && !(names[k] in vnames), collect(eachindex(names))))
-    isempty(recordplanes) && haskey(vislayout.axes, :Rec) && throw(
-        ArgumentError("the layout splits both `Rec` and the image's planes; split only the planes, and the points follow them")
-    )
-    shape = [first(vsz) ÷ prod(k -> npartitions[k], recordplanes; init = 1); map(k -> npartitions[k], recordplanes)]
-    locals = [1]
-    partitions = collect(2:length(shape))
-    batched = copy(recordplanes)
-    for (n, len) in zip(Base.tail(vnames), Base.tail(vsz))
-        k = findfirst(==(n), names)
-        if k === nothing
-            haskey(vislayout.axes, n) && throw(
-                ArgumentError("the layout splits the visibility domain's `$n` dim, which the image has no planes along; with split image planes, only dims the image shares can be split")
-            )
-            push!(shape, len)
-            push!(locals, length(shape))
-        elseif npartitions[k] == 1
-            push!(shape, len)
-            push!(locals, length(shape))
-        else
-            len % npartitions[k] == 0 || throw(
-                ArgumentError("the visibility domain's `$n` dim has $len values, which do not split evenly over its $(npartitions[k]) shards")
-            )
-            push!(shape, len ÷ npartitions[k], npartitions[k])
-            push!(locals, length(shape) - 1)
-            push!(partitions, length(shape))
-            push!(batched, k)
-        end
-    end
-    byplane = sortperm(batched)
-    perm = (locals..., partitions[byplane]...)
-    batched = Tuple(batched[byplane])
-    nb = length(batched)
-
-    pts = VLBISkyModels.getplan(fwd).points
-    plane = _planeindex(VLBISkyModels.getindices(fwd), pts.M, length(pdims))
-    perpartition = map((d, n) -> length(d) ÷ n, pdims, npartitions)
-    permuted = permutedims(reshape(collect(1:pts.M), shape...), perm)
-    point = reshape(permuted, :, size(permuted)[(end - nb + 1):end]...)
-    base = pts.base
-    fracs = pts.frac
-    N = pts.plan.ngrid
-    start = similar(point, (size(point)..., 3 + length(pdims)))
-    frac = map(f -> similar(f, size(point)), fracs)
-    for J in CartesianIndices(point)
-        j = point[J]
-        start[J, 1] = mod(base[1][j], N[1]) + 1
-        start[J, 2] = mod(base[2][j], N[2]) + 1
-        start[J, 3] = 1
-        for k in eachindex(pdims)
-            i = findfirst(==(k), batched)
-            start[J, 3 + k] = i === nothing ? plane[j, k] : withinpartition(plane[j, k], perpartition[k], J[i + 1], names[k])
-        end
-        foreach((f, fs) -> f[J] = fs[j], frac, fracs)
+        planes .= mod1.(planes, per)
     end
 
-    mesh = layout.mesh
-    split = Reactant.Sharding.DimsSharding(mesh, Tuple(2:(nb + 1)), map(k -> layout.axes[names[k]], batched))
+    spec = map(k -> ComradeBase.meshaxes(layout, k), (:Ti, :Fr))
+    split = Reactant.Sharding.DimsSharding(layout.mesh, (2, 3), spec)
     stack = PartitionedPlaneStack(
-        pts.plan, Reactant.to_rarray(start; sharding = split), map(f -> Reactant.to_rarray(f; sharding = split), frac),
-        batched, size(permuted), Tuple(invperm(collect(perm))), vsz
+        pts.plan, Reactant.to_rarray(windowstarts(pts, plane); sharding = split),
+        map(f -> Reactant.to_rarray(reshape(f, size(plane)[1:3]); sharding = split), pts.frac), batched
     )
-    vsplit = Tuple(findall(in(keys(vislayout.axes)), collect(vnames)))
-    vsharding = Reactant.Sharding.DimsSharding(mesh, vsplit, map(i -> vislayout.axes[vnames[i]], vsplit))
     p = VLBISkyModels.@set fwd.plan = stack
-    placephases(q) = VLBISkyModels.@set p.phases = Reactant.to_rarray(reshape(q.phases, vsz); sharding = vsharding)
+    vsplit = Reactant.Sharding.DimsSharding(layout.mesh, (ndims(vis) - 1, ndims(vis)), spec)
+    placephases(q) = VLBISkyModels.@set p.phases = Reactant.to_rarray(reshape(q.phases, size(vis)); sharding = vsplit)
     return placephases(fwd), placephases(rev)
-end
-
-# The index of plane `q` within its partition of `per` planes, which must be partition `b`.
-function withinpartition(q, per, b, name)
-    cld(q, per) == b || throw(
-        ArgumentError("the visibility domain's `$name` dim and the image's `$name` planes split differently over devices: points on the devices of image partition $b use planes of partition $(cld(q, per))")
-    )
-    return mod1(q, per)
-end
-
-# The number of devices a dim named `name` is split over.
-function _nshards(layout, name)
-    haskey(layout.axes, name) || return 1
-    axs = layout.axes[name]
-    mesh = layout.mesh
-    return prod(a -> mesh.axis_sizes[findfirst(==(a), mesh.axis_names)], axs isa Symbol ? (axs,) : axs)
 end
 
 _replicate(x, _) = x
@@ -270,7 +198,6 @@ function _replicate(p::VLBISkyModels.NUFTPlan, rep)
     p = VLBISkyModels.@set p.plan = _replicate(p.plan, rep)
     return VLBISkyModels.@set p.phases = _replicate(p.phases, rep)
 end
-_replicate(p::PlaneStack, rep) = PlaneStack(_replicate(p.points, rep), _replicate(p.plane, rep), p.batched)
 function _replicate(p::NUFFTSetPts{T, D}, rep) where {T, D}
     perm, base, frac = _replicate((p.perm, p.base, p.frac), rep)
     return NUFFTSetPts{T, D, typeof(p.plan), typeof(perm), typeof(base), typeof(frac)}(p.plan, p.M, perm, base, frac)
