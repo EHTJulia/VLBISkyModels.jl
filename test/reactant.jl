@@ -242,6 +242,13 @@ end
         dom = StructuredDomain((; U = randn(11) ./ 10, V = randn(11) ./ 10, Ti = first.(tf), Fr = last.(tf)))
         gfh = FourierDualDomain(gf, dom, DFTAlg())
         gfr = FourierDualDomain(gf, Reactant.to_rarray(dom), VLBISkyModels.ReactantNUFFTAlg(Float64; reltol = 1.0e-10))
+        function halve(x)
+            @trace while sum(x) > 1
+                x = x ./ 2
+            end
+            return x
+        end
+        @test occursin("while", string(@code_hlo halve(Reactant.to_rarray(rand(4, 4)))))
         cases = (
             ("per-frame base", a -> MultiDomainImage(IntensityMap(a, gs ⊗ ti), pulse, ps), rand(16, 16, 3)),
             ("PolyTemporal", a -> MultiDomainImage(IntensityMap(a, gs), pulse, PolyTemporal(0.2, 2.0), ps), rand(16, 16)),
@@ -273,9 +280,10 @@ end
             @warn "Sharded NUFFT tests skipped: start Julia with XLA_FLAGS=--xla_force_host_platform_device_count=4"
         else
             partitions(a, d) = sort!(unique(map(s -> s[d], a.sharding.device_to_array_slices)); by = first)
+            # Kind and result shape of each collective in the XLA program; an asynchronous one counts once, at its `-start`.
             collectives(f, args...) = [
-                m.captures[1] for m in eachmatch(
-                    r"= (\([^)]*\)|[^ ]+) (?:all-gather|all-reduce|all-to-all|collective-permute|reduce-scatter)\(",
+                c[:kind] => c[:shape] for c in eachmatch(
+                    r"= (?<shape>\([^)]*\)|[^ ]+) (?<kind>all-gather|all-reduce|all-to-all|collective-permute|reduce-scatter)(?:-start)?\(",
                     repr(@code_xla f(args...))
                 )
             ]
@@ -290,11 +298,12 @@ end
                 end
                 return found
             end
-            # Shapes of the collectives that carry a stencil window or a Fourier grid.
+            # Collectives that carry a stencil window or at least one Fourier-grid plane's worth of elements.
             function heavy(f, args...; grid = sgf)
                 pl = VLBISkyModels.getplan(VLBISkyModels.forward_plan(grid)).plan
-                big = Regex("\\b($(pl.nspread),$(pl.nspread)|$(pl.ngrid[1]),$(pl.ngrid[2]))\\b")
-                return filter(s -> occursin(big, s), collectives(f, args...))
+                window = Regex("\\b$(pl.nspread),$(pl.nspread)\\b")
+                elements(shape) = sum(a -> prod(parse.(Int, split(a[1], ','; keepempty = false)); init = 1), eachmatch(r"\[([\d,]*)\]", shape))
+                return filter(((_, shape),) -> occursin(window, shape) || elements(shape) >= prod(pl.ngrid), collectives(f, args...))
             end
             # A visibility array placed like `visdomain(sg)`, on the host domain `d`.
             onhost(v, sg, d) = baseimage(ComradeBase.tohost(IntensityMap(Array(v), visdomain(sg)), d))
@@ -302,6 +311,12 @@ end
             weights(sg, d) = baseimage(todevice(IntensityMap(ones(size(d)), d), visdomain(sg)))
             mesh = Reactant.Sharding.Mesh(reshape(Reactant.devices()[1:4], 2, 2), (:t, :f))
             layout = ShardLayout(mesh; Ti = :t, Fr = :f)
+            @testset "collective searches find each kind" begin
+                y = Reactant.to_rarray(randn(8, 8); sharding = Reactant.Sharding.DimsSharding(mesh, (1,), (:t,)))
+                for (kind, f) in (("all-reduce", a -> sum(abs2, a)), ("all-gather", a -> cumsum(a; dims = 1)), ("collective-permute", a -> reverse(a; dims = 1)), ("all-to-all", a -> a .+ transpose(a)))
+                    @test kind in first.(collectives(f, y))
+                end
+            end
             pulse = BSplinePulse{3}()
             gs = spatialgrid(10.0, 10.0, 16, 16)
             ti = frames(Ti, [0.0, 1.0, 2.0, 3.0], [1.0, 2.0, 3.0, 4.0])
@@ -347,7 +362,7 @@ end
                     ar = onmesh(a, ga, lay)
                     @test onhost(@jit(vf(ar, sgf)), sgf, dom) ≈ vf(a, gfh)
                     @test isempty(heavy(vf, ar, sgf))
-                    @test collectives(loss, ar, sgf, w) == ["f64[]", "f64[]"]
+                    @test collectives(loss, ar, sgf, w) == ["all-reduce" => "f64[]", "all-reduce" => "f64[]"]
                     dar = onmesh(zero(a), ga, lay)
                     dr = @jit grad!(dar, ar, sgf, w)
                     dh = Enzyme.gradient(set_runtime_activity(Enzyme.Reverse), Const(x -> sum(abs2, vf(x, gfh))), a)[1]
@@ -356,7 +371,7 @@ end
                         @test length(partitions(dr, d)) == 2
                     end
                     @test isempty(heavy(grad!, dar, ar, sgf, w))
-                    onlyscalar && @test isempty(collectives(grad!, dar, ar, sgf, w))
+                    onlyscalar && @test collectives(grad!, dar, ar, sgf, w) == []
                 end
             end
 
