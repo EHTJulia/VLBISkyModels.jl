@@ -276,7 +276,7 @@ end
             collectives(f, args...) = [
                 m.captures[1] for m in eachmatch(
                     r"= (\([^)]*\)|[^ ]+) (?:all-gather|all-reduce|all-to-all|collective-permute|reduce-scatter)\(",
-                    repr(@code_xla shardy_passes = :to_mhlo_shardings f(args...))
+                    repr(@code_xla f(args...))
                 )
             ]
             # The device arrays that `x` holds.
@@ -329,7 +329,8 @@ end
                 Reactant.to_rarray(a; sharding = Reactant.Sharding.Replicated(mesh)) :
                 baseimage(todevice(IntensityMap(a, gr), lay))
             gpf = gs ⊗ ti
-            # The last entry is false for models with per-plane coefficients (EnzymeAD/Reactant.jl#3527).
+            # The last entry is false where the image is replicated along a mesh axis that splits the
+            # visibilities, so its gradient is summed across devices.
             cases = (
                 ("stored cube", a -> ContinuousImage(IntensityMap(a, g), pulse), rand(16, 16, 4, 2), g, layout, (3, 4), true),
                 ("per-frame base", a -> MultiDomainImage(IntensityMap(a, gpf), pulse, PolySpectral(-0.7, 230.0e9)), rand(16, 16, 4), gpf, ShardLayout(mesh; Ti = :t), (3,), false),
@@ -346,7 +347,7 @@ end
                     ar = onmesh(a, ga, lay)
                     @test onhost(@jit(vf(ar, sgf)), sgf, dom) ≈ vf(a, gfh)
                     @test isempty(heavy(vf, ar, sgf))
-                    @test collectives(loss, ar, sgf, w) == ["f64[]", "f64[]"] broken = !onlyscalar
+                    @test collectives(loss, ar, sgf, w) == ["f64[]", "f64[]"]
                     dar = onmesh(zero(a), ga, lay)
                     dr = @jit grad!(dar, ar, sgf, w)
                     dh = Enzyme.gradient(set_runtime_activity(Enzyme.Reverse), Const(x -> sum(abs2, vf(x, gfh))), a)[1]

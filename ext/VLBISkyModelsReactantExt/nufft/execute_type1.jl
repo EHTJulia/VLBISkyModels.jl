@@ -42,7 +42,6 @@ end
 # ---------- phi_hat outer-product for deconvolution -------------------------
 #
 # (nmodes_1, ..., nmodes_D) host tensor of per-dim phi_hat products, a trace constant.
-# No trailing singleton dim: it would line up with a split dim (EnzymeAD/Reactant.jl#3527).
 function _phi_hat_tensor(plan::NUFFTPlan{T, D}) where {T, D}
     factors = ntuple(D) do d
         shape = ntuple(i -> i == d ? plan.nmodes[d] : 1, Val(D))
