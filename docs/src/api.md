@@ -43,6 +43,7 @@ VLBISkyModels.Disk
 VLBISkyModels.SlashedDisk
 VLBISkyModels.ExtendedRing
 VLBISkyModels.AnisotropicPowerLaw
+VLBISkyModels.ProjectedJet
 VLBISkyModels.Gaussian
 VLBISkyModels.TBlob
 VLBISkyModels.MRing

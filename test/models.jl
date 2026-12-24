@@ -282,6 +282,91 @@ end
         @test_throws ArgumentError AnisotropicPowerLaw(1.0, (0.1, 0.2), (0.1,), 0.05)
     end
 
+    @testset "ProjectedJet" begin
+        jet(; kw...) = ProjectedJet(;
+            k = 0.6, radius = 0.75, inc = deg2rad(17.0), slope = 1.5, core = 0.25,
+            thickness = 0.2, interior = 0.1, limbratio = 0.4, base = 0.2, kw...
+        )
+        I(m, X, Y) = VLBISkyModels.intensity_point(m, (; X, Y))
+        testft_nonan(jet())
+        test_opt(jet())
+
+        @testset "outline" begin
+            for k in (0.2, 0.35, 0.5, 0.65, 0.8, 0.95), ρ in (0.3, 0.75, 2.0), inc in deg2rad.((11.0, 17.0, 40.0))
+                c = VLBISkyModels._outline_constants(k, ρ, inc)
+                W2(s) = first(VLBISkyModels._outline_width2(s, k, c))
+                slope(s) = last(VLBISkyModels._outline_width2(s, k, c))
+                h = 1.0e-5 * c.xtip
+                @test abs(W2(c.stip)) < 1.0e-8 * c.xtip^2
+                # rtip is the radius of curvature of X² = W²(Y) at the tip
+                @test slope(c.stip) ≈ 2 * c.rtip
+                # W² is the maximum over the jet's surface
+                for s in c.stip .+ c.xtip .* (0.05, 0.5, 2.0, 10.0)
+                    x = exp.(range(log(c.xtip / 10), log(1.0e3 * k / (1 - k) * (c.xtip + abs(s))); length = 200_001))
+                    @test W2(s) ≈ maximum(x -> ρ^2 * (x / sin(inc))^(2k) - (x - s)^2 / cos(inc)^2, x) rtol = 1.0e-5
+                    @test slope(s) ≈ (W2(s + h) - W2(s - h)) / 2h rtol = 1.0e-5
+                end
+                # before the tip W² is negative and increasing, and its slope and curvature are continuous
+                for s in c.stip .- c.xtip .* (0.05, 1.0, 20.0)
+                    @test W2(s) < 0 < slope(s)
+                    @test slope(s) ≈ (W2(s + h) - W2(s - h)) / 2h rtol = 1.0e-5
+                end
+                @test (slope(c.stip + h) - slope(c.stip)) / h ≈ (slope(c.stip) - slope(c.stip - h)) / h atol = 1.0e-3 * slope(c.stip) / c.xtip
+            end
+        end
+
+        @testset "brightness" begin
+            c = VLBISkyModels._outline_constants(0.6, 0.75, deg2rad(17.0))
+            W = sqrt(first(VLBISkyModels._outline_width2(1.0, 0.6, c)))
+            m = jet()
+            # the limb at -X is the brighter one, and both are brighter than the interior
+            @test I(m, -W, 1.0) > 2 * I(m, W, 1.0) > 2 * I(m, 0.0, 1.0)
+            # nothing but the tail of the limbs behind the tip
+            @test 0 < I(m, 0.0, 10 * c.stip) < 0.01 * I(m, -W, 1.0)
+            @test I(jet(; base = 1.0), 0.0, c.stip) > 2 * I(m, 0.0, c.stip)
+            sym = jet(; limbratio = 1.0)
+            @test I(sym, 0.3, 0.8) ≈ I(sym, -0.3, 0.8)
+            # Rotate takes the position angle of the jet east of north
+            pa = deg2rad(288.0)
+            r = modify(m, Stretch(2.0), Rotate(pa))
+            at(X, Y) = (2 * (X * cos(pa) + Y * sin(pa)), 2 * (-X * sin(pa) + Y * cos(pa)))
+            @test I(r, at(-W, 1.0)...) ≈ I(m, -W, 1.0) / 4
+            grid = imagepixels(8.0, 8.0, 64, 64)
+            @test all(x -> isfinite(x) && x > 0, intensitymap(m, grid))
+        end
+
+        @testset "derivatives" begin
+            x = [0.6, 0.75, deg2rad(17.0), 1.5, 0.25, 0.2, 0.1, 0.4, 0.2]
+            build(x) = ProjectedJet(;
+                k = x[1], radius = x[2], inc = x[3], slope = x[4], core = x[5],
+                thickness = x[6], interior = x[7], limbratio = x[8], base = x[9]
+            )
+            grid = imagepixels(4.0, 4.0, 16, 16)
+            f(x) = sum(p -> log(VLBISkyModels.intensity_point(build(x), p)), domainpoints(grid))
+            testgrad(f, x; atol = 1.0e-6, rtol = 1.0e-6)
+            v = [0.3, -0.2, 0.1, 0.5, 0.2, -0.1, 0.1, 0.3, -0.2]
+            for k in (0.3, 0.5, 0.9)
+                x[1] = k
+                testgrad(f, x; atol = 1.0e-6, rtol = 1.0e-6)
+                # ForwardDiff differentiates every Newton iteration, Enzyme only the last two
+                @test Enzyme.hvp(f, x, v) ≈ ForwardDiff.hessian(f, x) * v rtol = 1.0e-8
+            end
+        end
+
+        @testset "types and arguments" begin
+            m32 = ProjectedJet{Float32}((getfield(jet(), n) for n in fieldnames(ProjectedJet))...)
+            @test I(m32, 0.5f0, 1.0f0) isa Float32
+            @test I(m32, 0.5f0, 1.0f0) ≈ I(jet(), 0.5, 1.0) rtol = 1.0e-4
+            @test jet(; slope = 1) isa ProjectedJet{Float64}
+            @test_throws "0 < k < 1" jet(; k = 1.0)
+            @test_throws "0 < inc < π/2" jet(; inc = 17.0)
+            @test_throws "radius > 0" jet(; radius = 0.0)
+            @test_throws "core > 0" jet(; core = 0.0)
+            @test_throws "thickness > 0" jet(; thickness = -0.1)
+            @test_throws "depends on the field of view" flux(jet())
+        end
+    end
+
     @testset "M87 model test" begin
         xopt = (
             rad = 21.895093363492155,
