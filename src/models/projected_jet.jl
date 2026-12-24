@@ -19,17 +19,31 @@ At the projected distance `Y` along the axis, the outline of the surface on the 
 
     W²(Y) = max_Z [R(Z)² - ((Z sin(inc) - Y) / cos(inc))²].
 
-The outline closes at a tip behind the launch point, at `Y < 0`. With `d` the distance from the
-outline to first order, positive outside, `v = d / (thickness * W)` and `r` the distance from the
-launch point, the brightness is
+The outline closes at a tip behind the launch point, at `Y < 0`, where `W = 0`. The brightness is
 
-    I(X, Y) = (1 + r² / core²)^(-slope / 2) * [interior * P(v) + g(X, Y) / (1 + v²)²]
+    I(X, Y) = (1 + (X² + Y²) / core²)^(-slope / 2) * [interior * P(v) + g(X) * L(v)]
+
+where `v` is the distance from the outline in units of the limb thickness, negative inside,
+
+    v = d / ℓ
+    d = (X² - W²) / √(4X² + (dW²/dY)²)
+    ℓ = thickness * √((W² + √(W⁴ + a⁴)) / 2)
+
+`L` is the profile across a limb, `P` goes from 1 deep inside the jet to 0 outside,
+
+    L(v) = 1 / (1 + v²)²
     P(v) = ((1 - v / √(1 + v²)) / 2)²
 
-`P` goes from 1 deep inside the jet to 0 outside. `g` sets the relative brightness of the parts of
-the outline: it goes to 1 on the limb at -X, to `limbratio` on the limb at +X, and is multiplied by
-`base` on the axis, where the outline closes. The radius of curvature of the outline at the tip sets
-the smallest scales over which `W` in `v` and `g` vary.
+and `g` is the relative brightness around the outline,
+
+    g(X) = [1 + (limbratio - 1) * (1 + X / √(X² + a²)) / 2] * [base + (1 - base) * X² / (X² + a²)]
+
+Its first factor goes from 1 on the limb at -X to `limbratio` on the limb at +X. The second goes from
+`base` on the axis, where the outline closes, to 1 on the limbs.
+
+`d` is the distance from the outline to first order. `a` is the radius of curvature of the outline
+at the tip, `a = |dW²/dY| / 2` there. It keeps `ℓ`, which is `thickness * W` for `W ≫ a`, from vanishing
+at the tip. Behind the tip, where the surface has no outline, `W²` continues smoothly to negative values.
 
 The model describes the shape of the emission only: it has no Doppler boosting and no light bending.
 
