@@ -753,17 +753,16 @@ end
 end
 
 @testset "Multicomponent" begin
-    # The NRAO archive that hosts this file is offline.
-    @test_broken begin
-        fname = Downloads.download(
-            "http://www.cv.nrao.edu/2cmVLBA/data/0003-066/2012_03_04/0003-066.u.2012_03_04.icn.fits.gz",
-            joinpath(mktempdir(), "test.fits")
-        )
-        mod = VLBISkyModels.load_clean_components(fname)
-        mod2 = VLBISkyModels.load_clean_components(fname, modify(Gaussian(), μas2rad(100.0)))
-        mod isa MultiComponentModel && mod2 isa MultiComponentModel
-    end
-
+    fname = Downloads.download(
+        "https://github.com/ptiede/ComradeTestData/releases/download/Data/1308%2B326Q.2021-03-19.IMAP.gz",
+        joinpath(@__DIR__, "test.fits")
+    )
+    mod = VLBISkyModels.load_clean_components(fname)
+    mod2 = VLBISkyModels.load_clean_components(fname, modify(Gaussian(), μas2rad(100.0)))
+    # the components hold the flux of the CLEAN image, up to its residuals
+    @test sum(mod.flux) ≈ flux(load_fits(fname, IntensityMap)) rtol = 0.01
+    @test mod2.flux == mod.flux
+    rm(fname)
     u = randn(100) * 0.5
     v = randn(100) * 0.5
     t = sort(rand(100) * 0.5)
