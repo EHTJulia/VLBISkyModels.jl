@@ -1,3 +1,4 @@
+using Enzyme
 using Reactant
 using LinearAlgebra
 using Random
@@ -146,6 +147,19 @@ end
             m = AnisotropicPowerLaw(1.5, (0.3, -0.1), (0.2, 0.1), 0.2)
             mr = Reactant.to_rarray(m; track_numbers = true)
             test_analytic(m, mr, gf, gfr)
+        end
+
+        @testset "ProjectedJet" begin
+            jet(k) = ProjectedJet(;
+                k, radius = 0.75, inc = deg2rad(17.0), slope = 1.5, core = 0.25,
+                thickness = 0.2, interior = 0.1, limbratio = 0.4, base = 0.2
+            )
+            mr = Reactant.to_rarray(jet(0.6); track_numbers = true)
+            test_analytic(jet(0.6), mr, gf, gfr)
+            total(k, g) = sum(parent(intensitymap(jet(k), g)))
+            dtotal(k, g) = first(Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(total), k, Enzyme.Const(g)))
+            fd = (total(0.6 + 1.0e-5, g) - total(0.6 - 1.0e-5, g)) / 2.0e-5
+            @test Float64(@jit dtotal(ConcreteRNumber(0.6), gr)) ≈ fd rtol = 1.0e-6
         end
 
         @testset "RingTemplate" begin

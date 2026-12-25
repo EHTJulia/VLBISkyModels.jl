@@ -2,7 +2,7 @@ using Pyehtim
 
 @testset "io.jl" begin
     fname = Downloads.download(
-        "http://www.cv.nrao.edu/2cmVLBA/data/0003-066/2012_03_04/0003-066.u.2012_03_04.icn.fits.gz",
+        "https://github.com/ptiede/ComradeTestData/releases/download/Data/1308%2B326Q.2021-03-19.IMAP.gz",
         joinpath(@__DIR__, "test.fits")
     )
 

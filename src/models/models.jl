@@ -13,6 +13,7 @@ export visibility, amplitude, closure_phase, logclosure_amplitude, bispectrum,
 include(joinpath(@__DIR__, "multidomain", "multidomain.jl"))
 include(joinpath(@__DIR__, "pulse.jl"))
 include(joinpath(@__DIR__, "geometric_models.jl"))
+include(joinpath(@__DIR__, "projected_jet.jl"))
 include(joinpath(@__DIR__, "modifiers.jl"))
 include(joinpath(@__DIR__, "combinators.jl"))
 include(joinpath(@__DIR__, "polarized.jl"))

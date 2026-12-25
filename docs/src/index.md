@@ -19,6 +19,7 @@ Pages = [
     "index.md",
     "interface.md",
     "examples/nonanalytic.md",
+    "examples/projectedjet.md",
     "api.md",
 ]
 ```
