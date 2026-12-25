@@ -13,26 +13,26 @@ guv = UnstructuredDomain((U = u, V = v))</code></pre><pre class="documenter-exam
 executor: Serial()
 Dimensions: 
 1000-element StructArray(::Vector{Float64}, ::Vector{Float64}) with eltype @NamedTuple{U::Float64, V::Float64}:
- (U = 0.09328090767271642, V = -0.13678954005801586)
- (U = 0.46177200789242134, V = -0.08452220604745975)
- (U = -0.6229537317874171, V = -0.5891013236433091)
- (U = -0.1808708856704745, V = -0.973701551293599)
- (U = -0.1351133283392903, V = 0.6091431030952864)
- (U = 1.0616221144513205, V = -0.6414197358573913)
- (U = 0.27093570827215147, V = 0.04396088486720175)
- (U = 0.40455143674187466, V = 0.6184171797666428)
- (U = -0.2089569141835886, V = -0.017438983846065872)
- (U = -0.2658950969892917, V = 0.8177578668955626)
+ (U = -0.1731349675841335, V = 0.038915894617845094)
+ (U = 0.6710679101763004, V = -0.478017529918534)
+ (U = 0.5310310903677556, V = 0.005600968653096616)
+ (U = -0.8069816327531326, V = -0.9496272385575164)
+ (U = 0.13702980542828153, V = -0.867982112710594)
+ (U = 0.18914699614789607, V = 0.07884656980590635)
+ (U = -0.11176002972903872, V = -0.32710571306812186)
+ (U = -1.1533140922767493, V = 0.08466489880326174)
+ (U = -0.2985211025023231, V = 0.19815504372028972)
+ (U = 0.01877641531267962, V = -1.1188285613561675)
  ⋮
- (U = 0.40798914052080376, V = -0.09516987816994049)
- (U = -0.44023614462390653, V = -0.919730349336698)
- (U = -0.28492645424711044, V = -0.040201783269289006)
- (U = -0.5324432608576647, V = 0.0261727409541994)
- (U = -0.09689691977794858, V = 0.010233741016231823)
- (U = 1.178305315792341, V = -0.8400366071391693)
- (U = 0.08906354046202901, V = 0.43011842354043717)
- (U = -0.21150839187575918, V = -0.12319893811857242)
- (U = 0.6606041322844375, V = -0.3615333208690009)
+ (U = -0.5532438160272585, V = 0.08592620724480211)
+ (U = 0.7824507367462022, V = 0.6618048693529341)
+ (U = 0.5289559344336336, V = -1.1473932024584013)
+ (U = -0.2551583565309287, V = -0.11745642209699618)
+ (U = 0.20719840376754253, V = 0.20884397289163545)
+ (U = 0.7834718105645602, V = -0.5167097031234508)
+ (U = -0.23793510516894859, V = 0.19677643496540465)
+ (U = -0.04854564043594055, V = -0.1652931053177587)
+ (U = -0.19627704370979693, V = -0.45621256129906357)
 )</code></pre><p>We can now create a <em>dual domain</em> that contains both the image and the UV points and the specific Fourier transform algorithm we want to use. The options for algorithms are:</p><ol><li><a href="../../api/#VLBISkyModels.NFFTAlg"><code>NFFTAlg</code></a>: Uses the Non-Uniform Fast Fourier Transform. Fast and accurate, this is the recommended algorithm for most cases.</li><li><a href="../../api/#VLBISkyModels.DFTAlg"><code>DFTAlg</code></a>: Uses the Discrete Time Non-Uniform Fourier transform. Slow but exact, so only use for small image grids.</li><li><a href="../../api/#VLBISkyModels.FFTAlg"><code>FFTAlg</code></a>: Moderately fast and moderately accurate. Typically only used internally for testing.</li></ol><p>For this example we will use <code>NFFTAlg</code> since it is the recommended algorithm for most cases.</p><pre><code class="language-julia hljs">gfour = FourierDualDomain(gim, guv, NFFTAlg())</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi"><span class="sgr1">FourierDualDomain(</span>
 <span class="sgr1">Algorithm: </span>NFFTAlg{Float64, AbstractNFFTs.PrecomputeFlags, UInt32}(1, 1.0e-9, AbstractNFFTs.TENSOR, 0x00000000)
 <span class="sgr1">Image Domain: </span>RectiGrid(
@@ -45,26 +45,26 @@ Dimensions:
 executor: Serial()
 Dimensions: 
 1000-element StructArray(::Vector{Float64}, ::Vector{Float64}) with eltype @NamedTuple{U::Float64, V::Float64}:
- (U = 0.09328090767271642, V = -0.13678954005801586)
- (U = 0.46177200789242134, V = -0.08452220604745975)
- (U = -0.6229537317874171, V = -0.5891013236433091)
- (U = -0.1808708856704745, V = -0.973701551293599)
- (U = -0.1351133283392903, V = 0.6091431030952864)
- (U = 1.0616221144513205, V = -0.6414197358573913)
- (U = 0.27093570827215147, V = 0.04396088486720175)
- (U = 0.40455143674187466, V = 0.6184171797666428)
- (U = -0.2089569141835886, V = -0.017438983846065872)
- (U = -0.2658950969892917, V = 0.8177578668955626)
+ (U = -0.1731349675841335, V = 0.038915894617845094)
+ (U = 0.6710679101763004, V = -0.478017529918534)
+ (U = 0.5310310903677556, V = 0.005600968653096616)
+ (U = -0.8069816327531326, V = -0.9496272385575164)
+ (U = 0.13702980542828153, V = -0.867982112710594)
+ (U = 0.18914699614789607, V = 0.07884656980590635)
+ (U = -0.11176002972903872, V = -0.32710571306812186)
+ (U = -1.1533140922767493, V = 0.08466489880326174)
+ (U = -0.2985211025023231, V = 0.19815504372028972)
+ (U = 0.01877641531267962, V = -1.1188285613561675)
  ⋮
- (U = 0.40798914052080376, V = -0.09516987816994049)
- (U = -0.44023614462390653, V = -0.919730349336698)
- (U = -0.28492645424711044, V = -0.040201783269289006)
- (U = -0.5324432608576647, V = 0.0261727409541994)
- (U = -0.09689691977794858, V = 0.010233741016231823)
- (U = 1.178305315792341, V = -0.8400366071391693)
- (U = 0.08906354046202901, V = 0.43011842354043717)
- (U = -0.21150839187575918, V = -0.12319893811857242)
- (U = 0.6606041322844375, V = -0.3615333208690009)
+ (U = -0.5532438160272585, V = 0.08592620724480211)
+ (U = 0.7824507367462022, V = 0.6618048693529341)
+ (U = 0.5289559344336336, V = -1.1473932024584013)
+ (U = -0.2551583565309287, V = -0.11745642209699618)
+ (U = 0.20719840376754253, V = 0.20884397289163545)
+ (U = 0.7834718105645602, V = -0.5167097031234508)
+ (U = -0.23793510516894859, V = 0.19677643496540465)
+ (U = -0.04854564043594055, V = -0.1652931053177587)
+ (U = -0.19627704370979693, V = -0.45621256129906357)
 )</code></pre><p>Given this <code>FourierDualDomain</code> everything now works as before with analytic models. For example we can compute the intensitymap of the model as</p><pre><code class="language-julia hljs">img = intensitymap(m, gfour)
 imageviz(img)</code></pre><img src="5e6a1a0c.png" alt="Example block output" width="625" height="500"/><p>and the visibility map using</p><pre><code class="language-julia hljs">vis = visibilitymap(m, gfour)
 fig, ax = scatter(hypot.(vis.U, vis.V), real.(vis); label = &quot;Real&quot;)
@@ -72,29 +72,29 @@ scatter!(ax, hypot.(vis.U, vis.V), imag.(vis); label = &quot;Imag&quot;)
 axislegend(ax)
 ax.xlabel = &quot;uv-dist&quot;
 ax.ylabel = &quot;Flux&quot;
-fig</code></pre><img src="70646898.png" alt="Example block output" width="600" height="450"/><p>Additionally, you can also modify the models and add them in complete generality. For example</p><pre><code class="language-julia hljs">mmod = modify(m, Shift(2.0, 2.0)) + Gaussian()
+fig</code></pre><img src="636eb7cb.png" alt="Example block output" width="600" height="450"/><p>Additionally, you can also modify the models and add them in complete generality. For example</p><pre><code class="language-julia hljs">mmod = modify(m, Shift(2.0, 2.0)) + Gaussian()
 mimg = intensitymap(mmod, gfour)
 mvis = visibilitymap(mmod, gfour)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1000-element UnstructuredMap{ComplexF64, Vector{ComplexF64}, UnstructuredDomain{StructArrays.StructVector{@NamedTuple{U::Float64, V::Float64}, @NamedTuple{U::Vector{Float64}, V::Vector{Float64}}, Int64}, Serial, DimensionalData.Dimensions.Lookups.NoMetadata}}:
-    1.0854319250821367 - 0.3070429728825155im
-  0.008570505077368028 + 0.16031089638806392im
-  0.018027516324648878 + 0.009314113355436027im
- -0.006456087709601183 - 0.016917997429242552im
-  -0.13627981722912294 + 0.04630061030115616im
-  0.014394317672033589 - 0.022549526312041913im
-   0.10098402668174303 - 0.1334375861344489im
-  -0.07618005365648811 - 0.022622550094646365im
-  0.022614421031640852 - 0.12006769705480466im
- -0.015307934221760756 - 0.011618157850100591im
+     0.473117597465492 - 0.5382435561773447im
+  0.026367238473003277 - 0.022913338809737224im
+  -0.15131003127432305 - 0.07594507508135113im
+ -0.026318181391030662 + 0.0021882164950891942im
+  0.011655864418431935 + 0.003169845124542963im
+  0.013452984107788613 - 0.0978582283852737im
+   0.08917970302860029 - 0.004475913873451612im
+  0.019335851666121544 - 0.023070200054255238im
+   0.06951436921793223 + 0.030885916564716946im
+   0.00916838737339788 - 0.028864784606009598im
                        ⋮
-   0.11695595691257976 + 0.08712936705050606im
- -0.004273721607646914 + 0.02237246651544859im
-   0.11212878033570084 + 0.11476401595311872im
-  -0.16848520105123138 + 0.012738094547711009im
-    1.2167388796182872 - 0.7389143289650969im
- -0.005169877967423692 - 0.010394180680179329im
-  -0.11474326389105213 - 0.034001670046723484im
-   0.16884144520078428 + 0.24953102587227477im
-   0.05835322974999447 + 0.041379411897922505im</code></pre><p>Plotting everything gives</p><pre><code class="language-julia hljs">fig = Figure(; size = (800, 400))
+   -0.1522470447444258 - 0.06783512960326198im
+   0.01792768257734884 - 0.015120889614476031im
+  0.002088680909194305 - 0.025252329300736863im
+   0.20626456355757164 + 0.1633707403306525im
+    0.2428357360163944 - 0.10753313082388138im
+  -0.00675025227593746 - 0.0014385617912303606im
+   0.22425650506961714 - 0.04112551959186586im
+   0.05101755065513203 - 0.24688881435042137im
+   0.06522871326683927 + 0.15998904328763447im</code></pre><p>Plotting everything gives</p><pre><code class="language-julia hljs">fig = Figure(; size = (800, 400))
 ax1 = Axis(
     fig[1, 1]; xreversed = true, xlabel = &quot;RA (radians)&quot;, ylabel = &quot;Dec (radians)&quot;,
     aspect = 1
@@ -102,4 +102,4 @@ ax1 = Axis(
 ax2 = Axis(fig[1, 2]; xlabel = &quot;uv-dist&quot;, ylabel = &quot;Amplitude&quot;)
 image!(ax1, mimg; colormap = :afmhot)
 scatter!(ax2, hypot.(mvis.U, mvis.V), abs.(mvis); label = &quot;Real&quot;)
-fig</code></pre><img src="04a6d58a.png" alt="Example block output" width="800" height="400"/><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../base_api/">« Base API</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Tuesday 17 November 2026 15:59">Tuesday 17 November 2026</span>. Using Julia version 1.10.13.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+fig</code></pre><img src="a69419e9.png" alt="Example block output" width="800" height="400"/><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../base_api/">« Base API</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 23:49">Friday 25 December 2026</span>. Using Julia version 1.10.14.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
