@@ -57,15 +57,17 @@ end
 
 function make_phases(::NFFTAlg, imgdomain::AbstractRectiGrid, visdomain::UnstructuredDomain)
     dx, dy = pixelsizes(imgdomain)
+    nx, ny = size(imgdomain)
     x0, y0 = phasecenter(imgdomain)
     visp = domainpoints(visdomain)
     u = visp.U
     v = visp.V
     rm = ComradeBase.rotmat(imgdomain)'
-    # Correct for the nFFT phase center and the img phase center
+    # Correct for the nFFT phase center and the img phase center. The nFFT origin is the pixel
+    # n ÷ 2 + 1, which is half a pixel from the grid center for even n and at it for odd n.
     return cispi.(
-        _rotatex.(u, v, Ref(rm)) .* (dx - 2 * x0) .+
-            _rotatey.(u, v, Ref(rm)) .* (dy - 2 * y0)
+        _rotatex.(u, v, Ref(rm)) .* (iseven(nx) * dx - 2 * x0) .+
+            _rotatey.(u, v, Ref(rm)) .* (iseven(ny) * dy - 2 * y0)
     )
 end
 

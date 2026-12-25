@@ -59,6 +59,20 @@ end
 
     end
 
+    @testset "Odd grid" begin
+        gim = imagepixels(10.0, 10.0, 33, 32)
+        gimr = @jit(identity(gim))
+        rast = rand(33, 32)
+        guv = UnstructuredDomain((U = randn(100) / 5.0, V = randn(100) / 5.0))
+
+        gfd = FourierDualDomain(gim, guv, DFTAlg())
+        gfr = FourierDualDomain(gimr, Reactant.to_rarray(guv), VLBISkyModels.ReactantNUFFTAlg(Float64; eps = 1.0e-9))
+
+        vdf = visibilitymap(ContinuousImage(rast, gim, DeltaPulse()), gfd)
+        vrf = @jit visibilitymap(ContinuousImage(Reactant.to_rarray(rast), gimr, DeltaPulse()), gfr)
+        @test parent(vrf) ≈ parent(vdf)
+    end
+
     @testset "PolExp2Map" begin
         gim = imagepixels(1.0, 1.0, 128, 128)
         gimr = @jit(identity(gim))

@@ -63,6 +63,24 @@ end
     testft_cimg(cimg)
 end
 
+@testset "ContinuousImage odd grids" begin
+    # An off-center and asymmetric image, so that a sub-pixel shift changes the visibilities
+    m = modify(Gaussian(), Stretch(2.0, 1.0), Rotate(π / 8), Shift(1.0, -0.5))
+    for (nx, ny) in ((13, 13), (13, 12), (12, 13))
+        g = imagepixels(12.0, 12.0, nx, ny)
+        testft_cimg(ContinuousImage(intensitymap(m, g), DeltaPulse()))
+    end
+
+    # Shifted and rotated grid
+    g = imagepixels(12.0, 12.0, 13, 12, 0.3, -0.2; posang = π / 6)
+    cimg = ContinuousImage(intensitymap(m, g), DeltaPulse())
+    guv = UnstructuredDomain((U = (rand(64) .- 0.5) ./ 2, V = (rand(64) .- 0.5) ./ 2))
+    vdf = visibilitymap(cimg, FourierDualDomain(g, guv, DFTAlg()))
+    for alg in (NFFTAlg(), FINUFFTAlg(), NonuniformFFTsAlg())
+        @test isapprox(visibilitymap(cimg, FourierDualDomain(g, guv, alg)), vdf; atol = 1.0e-6)
+    end
+end
+
 @testset "ContinuousImage" begin
     g = imagepixels(10.0, 10.0, 16, 16)
     data = rand(16, 16)
